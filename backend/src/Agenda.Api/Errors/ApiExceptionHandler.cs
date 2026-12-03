@@ -1,0 +1,35 @@
+using Agenda.Application.Common;
+using Agenda.Domain.Common;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Agenda.Api.Errors;
+
+/// <summary>
+/// Convierte las excepciones de las reglas de negocio en respuestas HTTP con el formato estándar ProblemDetails.
+/// Así los controllers no tienen try/catch.
+/// </summary>
+internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+{
+    public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
+    {
+        var status = exception switch
+        {
+            DomainException => StatusCodes.Status400BadRequest,
+            NotFoundException => StatusCodes.Status404NotFound,
+            SlotUnavailableException => StatusCodes.Status409Conflict,
+            _ => (int?)null,
+        };
+
+        if (status is null)
+            return false; // Error inesperado: lo maneja el comportamiento por defecto (500, sin detalles).
+
+        context.Response.StatusCode = status.Value;
+        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = context,
+            ProblemDetails = new ProblemDetails { Status = status, Title = exception.Message },
+            Exception = exception,
+        });
+    }
+}

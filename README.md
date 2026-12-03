@@ -6,7 +6,7 @@ reserva sin crear cuenta.
 
 ## Estado actual
 
-Proyecto en construcción, semana 1 de 4.
+Proyecto en construcción, semana 2 de 4.
 
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
@@ -15,7 +15,10 @@ Proyecto en construcción, semana 1 de 4.
 - ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
   base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
   real (Testcontainers): solo una se guarda.
-- ⏳ **Siguiente:** la API de reservas, la autenticación del panel y el frontend.
+- ✅ **API de reservas:** servicios, turnos libres (con un empleado o "cualquiera") y reservar, con Swagger.
+  Los errores de negocio responden 400/404/409 en formato ProblemDetails. Una prueba lanza 10 reservas HTTP
+  simultáneas del mismo turno: 1 recibe 201 y 9 reciben 409.
+- ⏳ **Siguiente:** la autenticación del panel del negocio (JWT) y el frontend.
 
 Lo más interesante para revisar:
 
@@ -88,4 +91,21 @@ frontend/                   Angular: página pública de reservas + panel del ne
 
 ## Puesta en marcha
 
-_Pendiente._
+Necesitas el SDK de .NET 10, SQL Server y Docker (para las pruebas de integración).
+
+```bash
+cd backend
+dotnet tool restore
+dotnet run --project src/Agenda.Api
+```
+
+Se abre Swagger en `http://localhost:5130/swagger`. En desarrollo, la API aplica las migraciones y crea una
+barbería de ejemplo (3 servicios y 2 empleados). La cadena de conexión está en
+`src/Agenda.Api/appsettings.Development.json`: por defecto usa el SQL Server local con autenticación de Windows.
+
+| Endpoint | Qué hace |
+| --- | --- |
+| `GET /api/services` | Servicios activos |
+| `GET /api/services/{id}/employees` | Empleados que prestan el servicio |
+| `GET /api/availability?serviceId=…&date=2026-12-07` | Turnos libres del día (`employeeId` opcional) |
+| `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
