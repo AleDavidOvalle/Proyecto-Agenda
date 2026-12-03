@@ -32,3 +32,14 @@ Cada bloque de D-03 tiene un campo `IsReleased`. Al cancelar una cita, sus
 bloques se marcan como liberados, y el índice único solo cuenta los no liberados (índice filtrado
 `WHERE IsReleased = 0`). Así se cumplen las dos reglas: no hay doble reserva y nada se borra (regla 6), y queda
 el historial de qué bloques ocupó cada cita.
+
+## D-08 · Errores de negocio como ProblemDetails (400, 404, 409)
+Las reglas lanzan excepciones (`DomainException`, `NotFoundException`, `SlotUnavailableException`) y un solo
+`IExceptionHandler` las convierte en respuestas con el formato estándar ProblemDetails (RFC 9457): 400, 404 y 409,
+con el mensaje en español en `title`. Así los controllers no tienen try/catch, y el frontend recibe siempre el mismo
+formato de error. Un error inesperado responde 500 sin mostrar detalles internos.
+
+## D-09 · "Cualquier empleado" asigna al primero libre, en orden alfabético
+_Propuesta, pendiente de confirmar._ Cuando el cliente no elige empleado, la cita se asigna al primer empleado que
+preste el servicio y tenga ese turno libre, por orden alfabético. Es simple y predecible; una mejora futura es
+repartir las citas entre los empleados.
