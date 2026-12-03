@@ -57,7 +57,7 @@ frontend/                   Angular: página pública de reservas + panel del ne
 | 1 | Dominio y cálculo de disponibilidad con pruebas unitarias. EF Core + SQL Server + migraciones. |
 | 2 | API de reservas (con la prueba de concurrencia), auth JWT del panel, Swagger. |
 | 3 | Frontend: página pública de reservas y panel del negocio. SignalR. |
-| 4 | Correos y recordatorios (BackgroundService), Docker, GitHub Actions, despliegue y README final. |
+| 4 | Correos y recordatorios (BackgroundService), Docker, GitHub Actions, README final con capturas (sin despliegue, D-06). |
 
 ## Puesta en marcha
 
