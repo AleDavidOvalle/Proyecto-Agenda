@@ -28,7 +28,7 @@ las reglas y las decisiones, con capturas de pantalla, y con docker-compose para
 máquina con un solo comando. El despliegue queda como paso opcional al final.
 
 ## D-07 · Al cancelar, los bloques se liberan en vez de borrarse
-_Propuesta, pendiente de confirmar._ Cada bloque de D-03 tiene un campo `IsReleased`. Al cancelar una cita, sus
+Cada bloque de D-03 tiene un campo `IsReleased`. Al cancelar una cita, sus
 bloques se marcan como liberados, y el índice único solo cuenta los no liberados (índice filtrado
 `WHERE IsReleased = 0`). Así se cumplen las dos reglas: no hay doble reserva y nada se borra (regla 6), y queda
 el historial de qué bloques ocupó cada cita.
