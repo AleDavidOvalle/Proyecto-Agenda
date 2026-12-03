@@ -1,0 +1,35 @@
+using Agenda.Application.Abstractions;
+using Agenda.Application.Common;
+using Agenda.Domain.Appointments;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace Agenda.Infrastructure.Persistence.Repositories;
+
+internal sealed class AppointmentRepository(AgendaDbContext db) : IAppointmentRepository
+{
+    // Códigos de SQL Server para "fila duplicada en un índice único".
+    private const int UniqueIndexViolation = 2601;
+    private const int UniqueConstraintViolation = 2627;
+
+    public async Task<IReadOnlyList<Appointment>> GetForEmployeeAsync(
+        Guid employeeId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
+        await db.Appointments
+            .Where(a => a.EmployeeId == employeeId && a.StartUtc < toUtc && a.EndUtc > fromUtc)
+            .ToListAsync(cancellationToken);
+
+    public void Add(Appointment appointment) => db.Appointments.Add(appointment);
+
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException
+                                           { Number: UniqueIndexViolation or UniqueConstraintViolation })
+        {
+            throw new SlotUnavailableException("Alguien acaba de reservar ese turno. Elige otro.");
+        }
+    }
+}
