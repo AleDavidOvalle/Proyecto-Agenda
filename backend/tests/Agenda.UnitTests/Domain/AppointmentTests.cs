@@ -66,8 +66,35 @@ public class AppointmentTests
             Appointment.Book(_employee, _service, DateTime.SpecifyKind(Tomorrow, DateTimeKind.Local), Customer, Now));
 
     [Fact]
-    public void GetSlotStarts_OneSlotPer15Minutes() =>
-        Assert.Equal([Tomorrow, Tomorrow.AddMinutes(15), Tomorrow.AddMinutes(30)], BookTomorrow().GetSlotStarts());
+    public void Book_TakesOneSlotPer15Minutes()
+    {
+        var slots = BookTomorrow().Slots;
+
+        Assert.Equal([Tomorrow, Tomorrow.AddMinutes(15), Tomorrow.AddMinutes(30)], slots.Select(s => s.StartUtc));
+        Assert.All(slots, s => Assert.Equal(_employee.Id, s.EmployeeId));
+        Assert.All(slots, s => Assert.False(s.IsReleased));
+    }
+
+    [Fact]
+    public void Cancel_ReleasesTheSlotsWithoutRemovingThem()
+    {
+        var appointment = BookTomorrow();
+
+        appointment.CancelByBusiness();
+
+        Assert.Equal(3, appointment.Slots.Count);
+        Assert.All(appointment.Slots, s => Assert.True(s.IsReleased));
+    }
+
+    [Fact]
+    public void MarkNoShow_KeepsTheSlotsTaken()
+    {
+        var appointment = BookTomorrow();
+
+        appointment.MarkNoShow(Tomorrow.AddMinutes(20));
+
+        Assert.All(appointment.Slots, s => Assert.False(s.IsReleased));
+    }
 
     [Fact]
     public void CancelByCustomer_ExactlyTwoHoursBefore_IsAllowed()
