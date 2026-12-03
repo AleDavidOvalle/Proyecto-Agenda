@@ -7,6 +7,8 @@ namespace Agenda.Domain.Appointments;
 
 public sealed class Appointment : Entity
 {
+    private readonly List<AppointmentSlot> _slots = [];
+
     public Guid EmployeeId { get; private set; }
 
     public Guid ServiceId { get; private set; }
@@ -18,6 +20,9 @@ public sealed class Appointment : Entity
     public Customer Customer { get; private set; } = null!;
 
     public AppointmentStatus Status { get; private set; }
+
+    /// <summary>Los bloques de 15 minutos que ocupa la cita (D-03).</summary>
+    public IReadOnlyCollection<AppointmentSlot> Slots => _slots.AsReadOnly();
 
     /// <summary>Una cita cancelada libera su horario; las demás lo siguen ocupando.</summary>
     public bool OccupiesTime => Status != AppointmentStatus.Cancelled;
@@ -41,7 +46,7 @@ public sealed class Appointment : Entity
         if (startUtc < nowUtc + BookingPolicy.MinimumNotice)
             throw new DomainException("Las citas se reservan con al menos 1 hora de anticipación.");
 
-        return new Appointment
+        var appointment = new Appointment
         {
             EmployeeId = employee.Id,
             ServiceId = service.Id,
@@ -50,15 +55,11 @@ public sealed class Appointment : Entity
             Customer = customer,
             Status = AppointmentStatus.Confirmed,
         };
-    }
 
-    /// <summary>Los bloques de 15 minutos que ocupa la cita (D-03): uno por fila en la tabla con índice único.</summary>
-    public IReadOnlyList<DateTime> GetSlotStarts()
-    {
-        var slots = new List<DateTime>();
-        for (var slot = StartUtc; slot < EndUtc; slot += SlotGrid.SlotLength)
-            slots.Add(slot);
-        return slots;
+        for (var slot = appointment.StartUtc; slot < appointment.EndUtc; slot += SlotGrid.SlotLength)
+            appointment._slots.Add(new AppointmentSlot(employee.Id, slot));
+
+        return appointment;
     }
 
     /// <summary>Regla 5: el cliente cancela con su link hasta 2 horas antes.</summary>
@@ -68,14 +69,14 @@ public sealed class Appointment : Entity
         if (nowUtc > StartUtc - BookingPolicy.CustomerCancellationLimit)
             throw new DomainException("Solo puedes cancelar hasta 2 horas antes de la cita.");
 
-        Status = AppointmentStatus.Cancelled;
+        Cancel();
     }
 
     /// <summary>El negocio puede cancelar en cualquier momento (por ejemplo, si el empleado se enferma).</summary>
     public void CancelByBusiness()
     {
         EnsureConfirmed();
-        Status = AppointmentStatus.Cancelled;
+        Cancel();
     }
 
     public void MarkAttended(DateTime nowUtc)
@@ -90,6 +91,13 @@ public sealed class Appointment : Entity
         EnsureConfirmed();
         EnsureStarted(nowUtc);
         Status = AppointmentStatus.NoShow;
+    }
+
+    private void Cancel()
+    {
+        Status = AppointmentStatus.Cancelled;
+        foreach (var slot in _slots)
+            slot.Release();
     }
 
     // Atendida, no asistió y cancelada son estados finales: de ahí la cita ya no cambia.
