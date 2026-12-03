@@ -1,6 +1,1 @@
 @Agenda.Api_HostAddress = http://localhost:5130
-
-GET {{Agenda.Api_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
