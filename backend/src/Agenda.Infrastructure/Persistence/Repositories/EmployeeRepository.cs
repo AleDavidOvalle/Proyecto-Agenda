@@ -1,0 +1,18 @@
+using Agenda.Application.Abstractions;
+using Agenda.Domain.Employees;
+using Microsoft.EntityFrameworkCore;
+
+namespace Agenda.Infrastructure.Persistence.Repositories;
+
+internal sealed class EmployeeRepository(AgendaDbContext db) : IEmployeeRepository
+{
+    public Task<Employee?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Employees.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+
+    // ServiceIds se guarda como JSON; EF Core traduce el Contains a OPENJSON en SQL Server.
+    public async Task<IReadOnlyList<Employee>> GetActiveOfferingAsync(Guid serviceId, CancellationToken cancellationToken) =>
+        await db.Employees
+            .Where(e => e.IsActive && e.ServiceIds.Contains(serviceId))
+            .OrderBy(e => e.Name)
+            .ToListAsync(cancellationToken);
+}
