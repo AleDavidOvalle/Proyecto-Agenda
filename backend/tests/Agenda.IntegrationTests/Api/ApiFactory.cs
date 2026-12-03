@@ -1,0 +1,36 @@
+using Agenda.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Testcontainers.MsSql;
+
+namespace Agenda.IntegrationTests.Api;
+
+/// <summary>Levanta la API completa en memoria, conectada a un SQL Server real en Docker.</summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing"); // Sin datos de ejemplo: cada prueba crea los suyos.
+        builder.UseSetting("ConnectionStrings:Agenda", _container.GetConnectionString());
+    }
+
+    public AgendaDbContext CreateDbContext() =>
+        new(new DbContextOptionsBuilder<AgendaDbContext>().UseSqlServer(_container.GetConnectionString()).Options);
+
+    public async Task InitializeAsync()
+    {
+        await _container.StartAsync();
+        await using var db = CreateDbContext();
+        await db.Database.MigrateAsync();
+    }
+
+    async Task IAsyncLifetime.DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _container.DisposeAsync();
+    }
+}
