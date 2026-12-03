@@ -40,6 +40,6 @@ con el mensaje en español en `title`. Así los controllers no tienen try/catch,
 formato de error. Un error inesperado responde 500 sin mostrar detalles internos.
 
 ## D-09 · "Cualquier empleado" asigna al primero libre, en orden alfabético
-_Propuesta, pendiente de confirmar._ Cuando el cliente no elige empleado, la cita se asigna al primer empleado que
+Cuando el cliente no elige empleado, la cita se asigna al primer empleado que
 preste el servicio y tenga ese turno libre, por orden alfabético. Es simple y predecible; una mejora futura es
 repartir las citas entre los empleados.
