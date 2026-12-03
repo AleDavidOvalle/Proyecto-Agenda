@@ -11,8 +11,11 @@ Proyecto en construcción, semana 1 de 4.
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
 - ✅ **Dominio:** servicios, empleados (horario semanal, descansos, días libres), citas con sus estados y el
-  cálculo de turnos libres, con 58 pruebas unitarias (`tests/Agenda.UnitTests`).
-- ⏳ **Siguiente:** EF Core + SQL Server, la API de reservas con la prueba de concurrencia y el frontend.
+  cálculo de turnos libres, con 60 pruebas unitarias (`tests/Agenda.UnitTests`).
+- ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
+  base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
+  real (Testcontainers): solo una se guarda.
+- ⏳ **Siguiente:** la API de reservas, la autenticación del panel y el frontend.
 
 Lo más interesante para revisar:
 
@@ -20,10 +23,12 @@ Lo más interesante para revisar:
   libres = horario − descansos − días libres − citas tomadas, en la zona horaria del negocio.
 - [`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs): las reglas de reserva y
   cancelación viven en la entidad, no en los controllers.
+- [`AppointmentPersistenceTests.cs`](backend/tests/Agenda.IntegrationTests/Persistence/AppointmentPersistenceTests.cs):
+  la prueba de concurrencia contra SQL Server.
 - [`docs/decisiones.md`](docs/decisiones.md): por qué se tomó cada decisión de arquitectura.
 
 ```bash
-cd backend && dotnet test
+cd backend && dotnet test   # las pruebas de integración necesitan Docker encendido
 ```
 
 ## Stack
