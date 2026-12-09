@@ -1,6 +1,23 @@
 <main class="page">
   <header class="header">
     <h1 class="title">Agenda</h1>
+    @switch (live.status()) {
+      @case ('live') {
+        <span class="live live-on" role="status"><span class="dot"></span> En vivo</span>
+      }
+      @case ('reconnecting') {
+        <span class="live" role="status">Reconectando…</span>
+      }
+      @case ('offline') {
+        <span
+          class="live live-off"
+          role="status"
+          title="Recarga la página para volver a conectarte"
+        >
+          Sin actualizaciones en vivo
+        </span>
+      }
+    }
     <span class="user">{{ session.userName() }}</span>
     <button mat-button (click)="logout()"><mat-icon>logout</mat-icon> Cerrar sesión</button>
   </header>

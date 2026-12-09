@@ -28,6 +28,7 @@ public sealed class BookingService(
     IServiceRepository services,
     IAppointmentRepository appointments,
     AvailabilityQueries availability,
+    IAgendaNotifier notifier,
     BusinessCalendar calendar,
     TimeProvider clock)
 {
@@ -53,6 +54,9 @@ public sealed class BookingService(
             // Si otra persona reservó el mismo turno entre la consulta y este guardado, la base de datos
             // la rechaza aquí (D-03) y el cliente recibe SlotUnavailableException.
             await appointments.SaveChangesAsync(cancellationToken);
+
+            // Ya está guardada: ahora se avisa al panel para que la agenda de ese día se actualice sola (D-13).
+            await notifier.AgendaChangedAsync(date, cancellationToken);
 
             return new AppointmentDto(
                 appointment.Id, service.Name, employee.Id, employee.Name,
