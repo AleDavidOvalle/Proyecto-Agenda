@@ -5,6 +5,7 @@ using Agenda.Application.Cancellation;
 using Agenda.Application.Emails;
 using Agenda.Application.Catalog;
 using Agenda.Application.Common;
+using Agenda.Application.Configuration;
 using Agenda.Application.Panel;
 using Agenda.Application.Reminders;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<PanelQueries>();
         services.AddScoped<PanelAppointmentActions>();
+        services.AddScoped<ServiceAdministration>();
         services.AddScoped<CustomerCancellationService>();
         services.AddScoped<ReminderService>();
         return services;
