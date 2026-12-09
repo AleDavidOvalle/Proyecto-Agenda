@@ -1,38 +1,49 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
+// El tema de la aplicación (D-18): azul tinta como color principal y cobre como acento, sobre un blanco cálido.
+// Las paletas se generaron con `ng generate @angular/material:theme-color` (archivo _theme-colors.scss).
 @use '@angular/material' as mat;
+@use './theme-colors' as colors;
 
 html {
   height: 100%;
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        primary: colors.$primary-palette,
+        tertiary: colors.$tertiary-palette,
+        theme-type: light,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: 'Inter, Roboto, sans-serif',
+        brand-family: '"DM Serif Display", Georgia, serif',
+      ),
       density: 0,
     )
   );
+
+  // El tono que Material elige para el color principal queda apagado: se usa el azul tinta de la marca.
+  @include mat.theme-overrides(
+    (
+      primary: #23364d,
+      on-primary: #ffffff,
+      surface: #fbf9f6,
+      surface-container-lowest: #ffffff,
+    )
+  );
+
+  // Colores propios de la aplicación, para no repetir valores en cada componente.
+  --app-accent: #b8733a;
+  --app-accent-soft: #f6e7d9;
+  --app-border: #e6e1da;
+  --app-success: #2e7d4f;
+  --app-success-soft: #dff1e6;
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
   color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
   margin: 0;
   height: 100%;
+  -webkit-font-smoothing: antialiased;
 }

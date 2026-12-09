@@ -6,7 +6,7 @@ using Agenda.Domain.Appointments;
 namespace Agenda.Application.Emails;
 
 /// <summary>Los textos de los correos al cliente, con la fecha y la hora del negocio y en español.</summary>
-public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks links)
+public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks links, BusinessProfile business)
 {
     private static readonly CultureInfo Spanish = CultureInfo.GetCultureInfo("es-CO");
 
@@ -27,6 +27,8 @@ public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks lin
 
             Si no puedes ir, cancélala hasta 2 horas antes con este link:
             {links.Cancel(appointment.Id, cancellationCode)}
+
+            {business.Name}
             """);
     }
 
@@ -47,6 +49,8 @@ public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks lin
 
             Si no puedes ir, cancélala hasta 2 horas antes con este link:
             {links.Cancel(appointment.Id, cancellationCode)}
+
+            {business.Name}
             """);
     }
 
@@ -62,6 +66,8 @@ public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks lin
             Tu cita de {serviceName} del {when} quedó cancelada.
 
             Si quieres, puedes reservar otra cuando quieras.
+
+            {business.Name}
             """);
     }
 

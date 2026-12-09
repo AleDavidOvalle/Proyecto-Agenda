@@ -1,21 +1,57 @@
 .page {
-  max-width: 400px;
-  margin: 48px auto;
+  max-width: 420px;
+  margin: 64px auto;
   padding: 0 16px;
+}
+
+.card {
+  padding: 32px 28px 20px;
+  text-align: center;
+  border-color: var(--app-border);
+  border-radius: 20px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+}
+
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--mat-sys-primary);
+}
+
+.title {
+  margin: 6px 0 8px;
+  font-size: 26px;
+  line-height: 1.2;
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  margin-top: 16px;
+  gap: 4px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+.form button {
+  height: 48px;
 }
 
 .message {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  border-radius: 10px;
+  background: var(--mat-sys-surface-container);
 }
 
 .error {
-  color: var(--mat-sys-error);
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
 }
