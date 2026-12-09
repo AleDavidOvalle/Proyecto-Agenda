@@ -1,5 +1,7 @@
 # Agenda
 
+[![CI](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml/badge.svg)](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml)
+
 Sistema de citas para negocios pequeños (barbería, consultorio, spa). El negocio configura sus
 servicios, empleados y horarios; el cliente entra a una página pública, ve los turnos libres y
 reserva sin crear cuenta.
@@ -38,7 +40,9 @@ Proyecto en construcción, semana 4 de 4.
   duración y la hora actual marcada. La reserva va en dos columnas, con el resumen siempre a la vista.
 - ✅ **Docker (D-17):** `docker compose up` levanta SQL Server, la API, el frontend con nginx y Mailpit, con los
   secretos en un `.env` que no se sube.
-- ⏳ **Siguiente:** GitHub Actions y capturas.
+- ✅ **Integración continua (D-19):** en cada PR, GitHub Actions compila y corre todas las pruebas (incluida la de
+  concurrencia contra SQL Server real), compila el frontend y construye las imágenes de Docker.
+- ⏳ **Siguiente:** README final con capturas.
 
 Lo más interesante para revisar:
 

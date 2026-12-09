@@ -175,3 +175,18 @@ leen tal como vienen en la respuesta, con el desfase del negocio, y nunca se pas
 abre el panel desde otro país ve la agenda en la hora del negocio. Se descartó una librería de calendario (FullCalendar
 y similares): para un solo día con columnas por empleado bastan CSS grid y posiciones absolutas, y así no se agrega una
 dependencia grande ni una licencia que revisar (la vista por recursos de FullCalendar es de pago).
+
+## D-19 · CI con GitHub Actions: todas las pruebas, el frontend y las imágenes, en cada PR
+En cada PR hacia `main` y en cada push a `main`, GitHub Actions corre tres trabajos en paralelo. **Backend:** compila
+y corre todas las pruebas, también las de integración: las máquinas Linux de GitHub traen Docker, así que
+Testcontainers levanta un SQL Server real y corre la prueba de las 10 reservas simultáneas, que es la que garantiza la
+regla más importante del proyecto (D-07). **Frontend:** `npm ci`, compilación de producción (falla si un componente
+pasa el presupuesto de tamaño) y las pruebas de Vitest. **Docker:** revisa que el compose sea válido y construye las
+dos imágenes, sin subirlas a ningún registro: así un Dockerfile roto se ve en el PR y no cuando alguien clona el
+repositorio.
+
+Se descartó correr solo las pruebas unitarias para que el CI fuera más rápido: se saltaría justo la prueba de
+concurrencia contra la base. Los paquetes de NuGet, los de npm y las capas de Docker quedan en caché entre corridas.
+Si llega otro push a la misma rama, la corrida anterior se cancela. El workflow solo tiene permiso de lectura sobre el
+repositorio. No hay despliegue (D-06). Que un PR no se pueda fusionar con el CI en rojo se configura en GitHub, en
+las reglas de la rama `main`.
