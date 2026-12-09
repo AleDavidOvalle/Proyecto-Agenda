@@ -14,9 +14,11 @@ namespace Agenda.Application;
 public static class DependencyInjection
 {
     /// <param name="publicUrl">La dirección de la página pública, para los links de los correos.</param>
+    /// <param name="business">El nombre del negocio y demás datos que se muestran al público.</param>
     public static IServiceCollection AddApplication(
-        this IServiceCollection services, string businessTimeZoneId, string publicUrl)
+        this IServiceCollection services, string businessTimeZoneId, string publicUrl, BusinessProfile business)
     {
+        services.AddSingleton(business);
         services.AddSingleton(new PublicLinks(publicUrl));
         services.AddSingleton<AppointmentEmails>();
         services.AddSingleton(new BusinessCalendar(TimeZoneInfo.FindSystemTimeZoneById(businessTimeZoneId)));

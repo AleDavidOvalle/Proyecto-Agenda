@@ -59,3 +59,24 @@ export interface PanelAppointment {
   customerEmail: string;
   customerPhone: string;
 }
+
+/** Un rango de horas del día en la hora del negocio: "09:00:00". */
+export interface TimeRange {
+  start: string;
+  end: string;
+}
+
+/** Un empleado en la agenda del día; sin horario si ese día no trabaja. */
+export interface PanelEmployee {
+  id: string;
+  name: string;
+  workingIntervals: TimeRange[];
+}
+
+/** La agenda de un día en el panel. `now` es la hora actual en la zona del negocio. */
+export interface PanelDay {
+  date: string;
+  now: string;
+  employees: PanelEmployee[];
+  appointments: PanelAppointment[];
+}

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Agenda.Application.Availability;
 using Agenda.Application.Booking;
+using Agenda.Application.Common;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -139,5 +140,13 @@ public class BookingApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // El correo se guarda en la misma transacción que la cita (D-14): las 9 reservas rechazadas no dejan correo.
         await using var db = factory.CreateDbContext();
         Assert.Equal(1, await db.OutboxEmails.CountAsync(e => e.To == email));
+    }
+
+    [Fact]
+    public async Task Business_ReturnsTheNameForThePublicPage()
+    {
+        var business = await _client.GetFromJsonAsync<BusinessProfile>("/api/business");
+
+        Assert.Equal("Barbería La Navaja", business!.Name);
     }
 }
