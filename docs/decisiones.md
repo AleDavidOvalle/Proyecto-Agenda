@@ -136,3 +136,23 @@ en la misma transacción: el recordatorio no se repite ni se pierde. Las citas c
 Queda una carrera muy improbable: si el cliente cancela en el mismo instante en que se encola su recordatorio, los dos
 cambios se guardan y le llega el recordatorio de una cita cancelada. Se evitaría con un control de concurrencia
 optimista (una columna `rowversion` en las citas); se deja como mejora futura.
+
+## D-18 · El diseño: una marca propia y la agenda como vista de día
+El portafolio se juzga en los primeros segundos, y con el tema de Material por defecto la agenda se veía como una
+tabla genérica. El negocio de ejemplo pasa a llamarse "Barbería La Navaja" y el nombre sale de la configuración
+(`Business:Name`), no del código: la página lo pide a `GET /api/business` y los correos lo usan como firma. El tema
+sigue siendo Angular Material (M3), con paletas generadas a partir de un azul tinta y un cobre
+(`ng generate @angular/material:theme-color`); no se agregó otra librería de componentes.
+
+La agenda del panel se dibuja como en Google Calendar: una columna por empleado, las horas a la izquierda, lo que
+está fuera del horario rayado, cada cita con el alto de su duración y el color de su estado, y una línea en la hora
+actual. Para eso el endpoint del panel cambió a `GET /api/panel/agenda`, que devuelve, además de las citas, cada
+empleado con su horario de ese día ya sin descansos. El horario lo calcula `Employee.GetWorkingIntervals`, la misma
+regla que usan los turnos libres, así que la pantalla nunca contradice lo que se puede reservar. Un empleado
+desactivado aparece solo si tiene citas ese día, para que ninguna cita quede sin columna; una prueba lo comprueba.
+
+Las posiciones (alto, posición, rango de horas) se calculan en funciones puras, con sus propias pruebas. Las horas se
+leen tal como vienen en la respuesta, con el desfase del negocio, y nunca se pasan a la zona del navegador: alguien que
+abre el panel desde otro país ve la agenda en la hora del negocio. Se descartó una librería de calendario (FullCalendar
+y similares): para un solo día con columnas por empleado bastan CSS grid y posiciones absolutas, y así no se agrega una
+dependencia grande ni una licencia que revisar (la vista por recursos de FullCalendar es de pago).

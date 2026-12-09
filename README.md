@@ -33,6 +33,9 @@ Proyecto en construcción, semana 4 de 4.
   2 horas antes y el turno vuelve a quedar libre.
 - ✅ **Recordatorio 24 horas antes:** un proceso en segundo plano lo encola una sola vez, con su propio link para
   cancelar; el de la confirmación sigue sirviendo (D-16).
+- ✅ **Diseño (D-18):** "Barbería La Navaja", con un tema propio de Material (azul tinta y cobre). El panel muestra el
+  día como una agenda de verdad: una columna por empleado, su horario y sus descansos, cada cita del alto de su
+  duración y la hora actual marcada. La reserva va en dos columnas, con el resumen siempre a la vista.
 - ⏳ **Siguiente:** Docker, GitHub Actions y capturas.
 
 Lo más interesante para revisar:
@@ -136,7 +139,8 @@ botón **Authorize**. La cadena de conexión está en
 | `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
-| `GET /api/panel/appointments?date=2026-12-07` | 🔒 La agenda del día con los datos de contacto de cada cliente |
+| `GET /api/business` | El nombre del negocio (sale de `Business:Name` en la configuración) |
+| `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario de ese día y las citas con los datos de contacto |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Para la página de reservas, con la API corriendo:
