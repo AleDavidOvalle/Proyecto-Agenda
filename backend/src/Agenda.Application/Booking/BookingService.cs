@@ -51,11 +51,12 @@ public sealed class BookingService(
             if (!freeStarts.Contains(startUtc))
                 continue;
 
-            var appointment = Appointment.Book(employee, service, startUtc, customer, clock.GetUtcNow().UtcDateTime);
+            var now = clock.GetUtcNow().UtcDateTime;
+            var appointment = Appointment.Book(employee, service, startUtc, customer, now);
             appointments.Add(appointment);
 
             // El correo de confirmación con el link para cancelar se guarda junto con la cita (D-14, D-15).
-            var cancellationCode = appointment.IssueCancellationCode();
+            var cancellationCode = appointment.IssueCancellationCode(now);
             outbox.Enqueue(emails.Confirmation(appointment, service.Name, employee.Name, cancellationCode));
 
             // Si otra persona reservó el mismo turno entre la consulta y este guardado, la base de datos

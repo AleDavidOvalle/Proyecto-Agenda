@@ -30,6 +30,26 @@ public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks lin
             """);
     }
 
+    public EmailMessage Reminder(Appointment appointment, string serviceName, string employeeName, string cancellationCode)
+    {
+        var when = Describe(appointment.StartUtc);
+        return new EmailMessage(
+            appointment.Customer.Email,
+            $"Recordatorio: tu cita es mañana, {when}",
+            $"""
+            Hola, {appointment.Customer.Name}:
+
+            Te recordamos tu cita de mañana.
+
+            Servicio: {serviceName}
+            Te atiende: {employeeName}
+            Cuándo: {when}
+
+            Si no puedes ir, cancélala hasta 2 horas antes con este link:
+            {links.Cancel(appointment.Id, cancellationCode)}
+            """);
+    }
+
     public EmailMessage Cancellation(Appointment appointment, string serviceName)
     {
         var when = Describe(appointment.StartUtc);
