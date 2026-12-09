@@ -29,6 +29,9 @@ base real.
   llega un correo.
 - Administra sus servicios: crea, edita (nombre, duración, precio) y activa o desactiva. Un servicio desactivado deja
   de aparecer en la página y ya no se puede reservar; las citas que tenía siguen igual.
+- Administra sus empleados: crea, renombra, elige qué servicios presta cada uno y los activa o desactiva. Un empleado
+  con citas confirmadas por delante no se puede desactivar: el panel las lista, con un link a su día en la agenda,
+  para cancelarlas primero.
 
 | Reserva | Confirmación |
 | --- | --- |
@@ -172,6 +175,9 @@ cd frontend && npm test       # 51 pruebas
 | `POST /api/panel/services` | 🔒 Crea un servicio; 400 si el nombre, la duración o el precio no son válidos |
 | `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian |
 | `POST /api/panel/services/{id}/activate` · `/deactivate` | 🔒 Vuelve a ofrecerlo o deja de ofrecerlo en la página |
+| `GET /api/panel/employees` | 🔒 Todos los empleados, también los inactivos, con los servicios que presta cada uno |
+| `POST /api/panel/employees` · `PUT /api/panel/employees/{id}` | 🔒 Crea o edita un empleado: nombre y servicios |
+| `POST /api/panel/employees/{id}/activate` · `/deactivate` | 🔒 Desactivar responde 409 con la lista si tiene citas confirmadas por delante |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -191,8 +197,8 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Configurar los empleados desde el panel** (en curso, D-21). Los servicios ya se administran desde el panel. Los
-  empleados, sus horarios, descansos y días libres ya existen en el dominio, con sus reglas y pruebas, pero hoy solo
+- **Configurar los horarios desde el panel** (en curso, D-21). Los servicios y los empleados ya se administran desde
+  el panel. Los horarios, descansos y días libres ya existen en el dominio, con sus reglas y pruebas, pero hoy solo
   se cargan con los datos de ejemplo.
 - **Vista de semana** en el panel; hoy se ve un día a la vez.
 - **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).

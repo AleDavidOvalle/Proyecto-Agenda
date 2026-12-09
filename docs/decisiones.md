@@ -225,6 +225,13 @@ no espera. Cambiar la duración o el precio de un servicio, o desactivarlo, no a
 cada cita guarda su propio horario; un servicio inactivo solo deja de poderse reservar. Esa revisión se hace antes de
 buscar turnos: sin ella, el cliente recibía "ese turno ya no está libre" (409) en vez del motivo real.
 
+El 409 es un ProblemDetails como los demás errores (D-08), con una extensión `appointments`: id, inicio, fin, servicio
+y cliente de cada cita, y el panel enlaza cada una a su día en la agenda (`/panel?fecha=…`). Solo cuentan las citas
+confirmadas que todavía no empiezan; las pasadas que nadie marcó como atendidas no bloquean nada. Quitarle un
+servicio a un empleado se trata igual que desactivar un servicio: sus citas ya reservadas siguen, y solo deja de
+recibir reservas nuevas de ese servicio. Si alguien con la página abierta elige a un empleado que ya no atiende, la
+API responde 400 con el motivo real (`Employee.EnsureCanServe`), no "no hay turnos" ni un 409.
+
 No hay roles: cualquier usuario del panel puede configurar. Si dos personas editan lo mismo a la vez, se guarda lo
 último. Las dos cosas quedan como mejoras futuras.
 
