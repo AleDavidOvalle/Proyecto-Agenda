@@ -47,7 +47,7 @@
           <mat-slide-toggle
             [checked]="service.isActive"
             [disabled]="busyId() !== null"
-            (change)="setActive(service, $event.checked)"
+            (change)="setActive(service, $event)"
             [attr.aria-label]="(service.isActive ? 'Desactivar ' : 'Activar ') + service.name"
           >
             {{ service.isActive ? 'Activo' : 'Inactivo' }}

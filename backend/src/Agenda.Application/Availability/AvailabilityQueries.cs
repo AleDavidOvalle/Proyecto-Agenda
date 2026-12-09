@@ -43,6 +43,7 @@ public sealed class AvailabilityQueries(
 
         var employee = await employees.GetAsync(employeeId.Value, cancellationToken)
             ?? throw new NotFoundException("El empleado no existe.");
+        employee.EnsureCanServe(service.Id);
         return [employee];
     }
 

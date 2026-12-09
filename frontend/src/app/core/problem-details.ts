@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ProblemDetails } from './api-models';
+import { AppointmentInTheWay, ProblemDetails } from './api-models';
 
 const GenericMessage = 'Algo salió mal. Intenta de nuevo en un momento.';
 
@@ -13,4 +13,11 @@ export function errorMessage(error: unknown): string {
   }
   const problem = error.error as ProblemDetails | null;
   return problem?.title ?? GenericMessage;
+}
+
+/** Las citas que impiden el cambio, si la API respondió 409 con la lista (D-21); si no, una lista vacía. */
+export function appointmentsInTheWay(error: unknown): AppointmentInTheWay[] {
+  if (!(error instanceof HttpErrorResponse) || error.status !== 409) return [];
+  const appointments = (error.error as { appointments?: unknown } | null)?.appointments;
+  return Array.isArray(appointments) ? (appointments as AppointmentInTheWay[]) : [];
 }

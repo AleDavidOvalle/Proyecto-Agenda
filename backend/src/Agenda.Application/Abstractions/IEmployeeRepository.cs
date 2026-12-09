@@ -11,6 +11,13 @@ public interface IEmployeeRepository
 
     Task<IReadOnlyList<Employee>> GetActiveOfferingAsync(Guid serviceId, CancellationToken cancellationToken);
 
+    /// <summary>Todos los empleados, activos e inactivos, ordenados por nombre (para el panel).</summary>
+    Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken);
+
+    void Add(Employee employee);
+
+    Task SaveChangesAsync(CancellationToken cancellationToken);
+
     /// <summary>Los empleados con esos ids, activos o no.</summary>
     Task<IReadOnlyList<Employee>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }

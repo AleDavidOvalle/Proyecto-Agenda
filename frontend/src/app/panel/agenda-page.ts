@@ -1,6 +1,14 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -67,7 +75,12 @@ export class AgendaPage {
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly today = toIsoDate(new Date());
-  protected readonly date = signal(this.today);
+  /** `/panel?fecha=2026-12-11` abre la agenda en ese día (por ejemplo, desde una cita que hay que cancelar). */
+  readonly fecha = input<string>();
+  protected readonly date = linkedSignal(() => {
+    const requested = this.fecha();
+    return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? requested : this.today;
+  });
   protected readonly dateAsDate = computed(() => fromIsoDate(this.date()));
   protected readonly showCancelled = signal(false);
   protected readonly selectedId = signal<string | null>(null);
@@ -247,5 +260,4 @@ export class AgendaPage {
       this.acting.set(false);
     }
   }
-
 }
