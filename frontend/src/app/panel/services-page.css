@@ -1,0 +1,150 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 24px 48px;
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.title {
+  margin: 4px 0 6px;
+  font-size: 34px;
+}
+
+.lead {
+  margin: 0;
+  max-width: 560px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.message p {
+  flex: 1;
+  margin: 0;
+}
+
+.spinner {
+  margin: 64px auto;
+}
+
+.list {
+  overflow: hidden;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 120px 150px 48px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--app-border);
+}
+
+.row.head {
+  border-top: 0;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-low);
+}
+
+.row.inactive .name,
+.row.inactive .price,
+.row.inactive .muted {
+  opacity: 0.55;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--mat-sys-title-small);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--mat-sys-primary);
+  background: var(--mat-sys-primary-container);
+}
+
+.icon mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.right {
+  text-align: right;
+}
+
+.price {
+  font-weight: 500;
+}
+
+.empty {
+  margin: 0;
+  padding: 24px 20px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.footnote {
+  margin: 12px 4px 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+@media (max-width: 700px) {
+  .page {
+    padding: 20px 12px 40px;
+  }
+
+  /* En el celular: el nombre arriba y, debajo, duración, precio, el interruptor y editar. */
+  .row {
+    grid-template-columns: auto auto minmax(0, 1fr) 40px;
+    gap: 4px 12px;
+    padding: 12px 16px;
+  }
+
+  .row.head {
+    display: none;
+  }
+
+  .name {
+    grid-column: 1 / -1;
+  }
+
+  mat-slide-toggle {
+    justify-self: end;
+  }
+}

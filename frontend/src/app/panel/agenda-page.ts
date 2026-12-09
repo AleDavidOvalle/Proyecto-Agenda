@@ -9,11 +9,9 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { PanelAppointment, PanelDay } from '../core/api-models';
 import { statusLabel } from '../core/appointment-status';
-import { AuthSession } from '../core/auth/auth-session';
 import { addDays, fromIsoDate, offsetOf, toIsoDate } from '../core/business-time';
 import { errorMessage } from '../core/problem-details';
 import { AgendaLive } from '../core/realtime/agenda-live';
@@ -63,9 +61,7 @@ interface Block {
   styleUrl: './agenda-page.css',
 })
 export class AgendaPage {
-  protected readonly session = inject(AuthSession);
   protected readonly live = inject(AgendaLive);
-  private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
@@ -252,8 +248,4 @@ export class AgendaPage {
     }
   }
 
-  protected logout(): void {
-    this.session.logout();
-    void this.router.navigate(['/panel/login']);
-  }
 }

@@ -40,4 +40,11 @@ public sealed class Service : Entity
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
+
+    /// <summary>Un servicio inactivo no se puede reservar, aunque alguien todavía lo tenga en la página abierta.</summary>
+    public void EnsureBookable()
+    {
+        if (!IsActive)
+            throw new DomainException("Este servicio ya no está disponible.");
+    }
 }

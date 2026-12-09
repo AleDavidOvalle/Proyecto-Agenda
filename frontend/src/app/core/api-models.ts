@@ -8,6 +8,18 @@ export interface Service {
   price: number;
 }
 
+/** Un servicio como lo ve el panel: también los inactivos. */
+export interface AdminService extends Service {
+  isActive: boolean;
+}
+
+/** Lo que se envía para crear o editar un servicio. */
+export interface SaveService {
+  name: string;
+  durationMinutes: number;
+  price: number;
+}
+
 export interface Employee {
   id: string;
   name: string;
