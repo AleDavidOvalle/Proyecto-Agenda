@@ -93,3 +93,29 @@ un WebSocket, así que SignalR manda el token en la URL (`?access_token=...`). L
 fuera de ahí exige el encabezado: un token en la URL puede quedar en logs o en el historial. El aviso es de mejor
 esfuerzo: si falla, la cita ya está guardada y la reserva responde 201 de todos modos; el error queda en el log. La
 conexión se reconecta sola, y al volver el panel pide la agenda otra vez por si se perdió algún aviso.
+
+## D-14 · Los correos salen por una bandeja de salida (outbox)
+La reserva no envía el correo: lo guarda en la tabla `OutboxEmails`, en la misma transacción que la cita. Un
+`BackgroundService` dentro de la API revisa la tabla cada 10 segundos, envía los pendientes y, si el envío falla,
+reintenta más tarde (a los 1, 2, 4 y 8 minutos; después de 5 intentos queda en la tabla con su error). Así una caída
+del servidor de correo no hace fallar la reserva y ningún correo se pierde: o se guardan la cita y su correo, o no se
+guarda ninguna de las dos cosas. La prueba de las 10 reservas simultáneas lo comprueba: queda un solo correo. Se
+descartó enviar el correo dentro de la reserva, porque si el envío falla hay que elegir entre perder el correo o hacer
+fallar una reserva ya guardada.
+
+Los correos se envían con MailKit (Microsoft desaconseja `System.Net.Mail.SmtpClient` para proyectos nuevos). En
+desarrollo el servidor SMTP es Mailpit, que atrapa todos los correos y los muestra en una página web, así que nunca le
+llega un correo real a nadie. Los correos enviados no se borran (regla 6): quedan con su fecha de envío. El proceso
+supone una sola instancia de la API: con varias, dos podrían enviar el mismo correo.
+
+## D-15 · El link para cancelar lleva un código aleatorio, y en la base solo se guarda su hash
+Al reservar, cada cita recibe un código aleatorio de 32 bytes que solo va en el link del correo
+(`/cancelar?cita=…&codigo=…`). En la base se guarda su hash SHA-256, nunca el código: si alguien roba la base, no puede
+armar links para cancelar citas, igual que con los links de "olvidé mi contraseña". Basta SHA-256 (sin un hash lento
+como PBKDF2) porque el código es aleatorio y largo: no se puede adivinar probando. La comparación es en tiempo
+constante. Si la cita no existe o el código no coincide, la respuesta es la misma (404), así el link no revela qué
+citas existen.
+
+La página del link primero muestra la cita y pide confirmar, y la cancelación es un POST aparte: los programas de
+correo abren los links para revisarlos, y si un GET cancelara, la cita se cancelaría sin que nadie lo pida. La regla de
+las 2 horas y la liberación de los bloques (D-07) siguen en la entidad, y el panel se entera por SignalR (D-13).

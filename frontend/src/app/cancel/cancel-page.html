@@ -1,0 +1,62 @@
+<main class="page">
+  <mat-card appearance="outlined">
+    @if (loadError(); as error) {
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="icon error">link_off</mat-icon>
+        <mat-card-title>No encontramos tu cita</mat-card-title>
+        <mat-card-subtitle>{{ error }}</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <p>Revisa que el link esté completo, tal como llegó en el correo.</p>
+      </mat-card-content>
+    } @else if (cancelled()) {
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="icon">event_busy</mat-icon>
+        <mat-card-title>Tu cita quedó cancelada</mat-card-title>
+        <mat-card-subtitle>Te enviamos un correo con la confirmación</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-actions>
+        <a mat-button routerLink="/">Reservar otra cita</a>
+      </mat-card-actions>
+    } @else if (appointment.hasValue()) {
+      @let a = appointment.value();
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="icon">event</mat-icon>
+        <mat-card-title>{{
+          a.status === 'Confirmed' ? '¿Cancelar tu cita?' : 'Tu cita'
+        }}</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <dl class="summary">
+          <dt>Servicio</dt>
+          <dd>{{ a.serviceName }}</dd>
+          <dt>Te atiende</dt>
+          <dd>{{ a.employeeName }}</dd>
+          <dt>Cuándo</dt>
+          <dd>
+            {{ a.start | date: "EEEE d 'de' MMMM" : offsetOf(a.start) }},
+            {{ a.start | date: 'h:mm a' : offsetOf(a.start) }}
+          </dd>
+          @if (a.status !== 'Confirmed') {
+            <dt>Estado</dt>
+            <dd>{{ statusLabel(a.status) }}</dd>
+          }
+        </dl>
+
+        @if (cancelError(); as error) {
+          <p class="message error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
+        }
+      </mat-card-content>
+      @if (a.status === 'Confirmed') {
+        <mat-card-actions>
+          <button mat-flat-button class="danger" (click)="cancel()" [disabled]="cancelling()">
+            {{ cancelling() ? 'Cancelando…' : 'Sí, cancelar mi cita' }}
+          </button>
+          <a mat-button routerLink="/">No, conservarla</a>
+        </mat-card-actions>
+      }
+    } @else {
+      <mat-spinner diameter="32" class="spinner" />
+    }
+  </mat-card>
+</main>

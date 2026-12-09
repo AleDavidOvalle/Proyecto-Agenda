@@ -6,12 +6,12 @@ reserva sin crear cuenta.
 
 ## Estado actual
 
-Proyecto en construcción, semana 3 de 4.
+Proyecto en construcción, semana 4 de 4.
 
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
 - ✅ **Dominio:** servicios, empleados (horario semanal, descansos, días libres), citas con sus estados y el
-  cálculo de turnos libres, con 72 pruebas unitarias (`tests/Agenda.UnitTests`).
+  cálculo de turnos libres, con 77 pruebas unitarias (`tests/Agenda.UnitTests`).
 - ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
   base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
   real (Testcontainers): solo una se guarda.
@@ -28,7 +28,10 @@ Proyecto en construcción, semana 3 de 4.
 - ✅ **Agenda en tiempo real (SignalR):** cuando un cliente reserva, el panel abierto en ese día se actualiza solo
   (D-13). El hub exige el mismo JWT del panel; una prueba de integración conecta un cliente de SignalR, reserva y
   espera el aviso.
-- ⏳ **Siguiente (semana 4):** correos y recordatorios, Docker, GitHub Actions y capturas.
+- ✅ **Correos y link para cancelar:** la confirmación sale por una bandeja de salida guardada en la misma transacción
+  que la cita (D-14), con un link para cancelar cuyo código solo se guarda como hash (D-15). El cliente cancela hasta
+  2 horas antes y el turno vuelve a quedar libre.
+- ⏳ **Siguiente:** recordatorio 24 horas antes, Docker, GitHub Actions y capturas.
 
 Lo más interesante para revisar:
 
@@ -102,7 +105,13 @@ frontend/                   Angular: página pública de reservas + panel del ne
 
 ## Puesta en marcha
 
-Necesitas el SDK de .NET 10, SQL Server y Docker (para las pruebas de integración).
+Necesitas el SDK de .NET 10, SQL Server y Docker (para las pruebas de integración y para Mailpit).
+
+Los correos se ven en Mailpit, un buzón de prueba que atrapa todo lo que envía la API:
+
+```bash
+docker run -d --name agenda-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit   # buzón en http://localhost:8025
+```
 
 ```bash
 cd backend
@@ -122,6 +131,8 @@ botón **Authorize**. La cadena de conexión está en
 | `GET /api/services/{id}/employees` | Empleados que prestan el servicio |
 | `GET /api/availability?serviceId=…&date=2026-12-07` | Turnos libres del día (`employeeId` opcional) |
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
+| `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
+| `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
 | `GET /api/panel/appointments?date=2026-12-07` | 🔒 La agenda del día con los datos de contacto de cada cliente |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |

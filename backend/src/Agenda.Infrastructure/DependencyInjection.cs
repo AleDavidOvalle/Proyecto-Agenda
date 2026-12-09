@@ -1,5 +1,6 @@
 using Agenda.Application.Abstractions;
 using Agenda.Infrastructure.Auth;
+using Agenda.Infrastructure.Email;
 using Agenda.Infrastructure.Persistence;
 using Agenda.Infrastructure.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace Agenda.Infrastructure;
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services, string connectionString, JwtOptions jwtOptions)
+        this IServiceCollection services, string connectionString, JwtOptions jwtOptions, EmailOptions emailOptions)
     {
         jwtOptions.Validate();
 
@@ -23,6 +24,13 @@ public static class DependencyInjection
         services.AddSingleton(jwtOptions);
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
+
+        services.AddSingleton(emailOptions);
+        services.AddScoped<IEmailOutbox, EmailOutbox>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<OutboxProcessor>();
+        if (emailOptions.OutboxWorkerEnabled)
+            services.AddHostedService<OutboxWorker>();
         return services;
     }
 }

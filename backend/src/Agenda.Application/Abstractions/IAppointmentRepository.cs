@@ -4,6 +4,9 @@ namespace Agenda.Application.Abstractions;
 
 public interface IAppointmentRepository
 {
+    /// <summary>Una cita con sus bloques, para cambiarla.</summary>
+    Task<Appointment?> GetAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>Las citas del empleado que se cruzan con el rango, sin importar su estado.</summary>
     Task<IReadOnlyList<Appointment>> GetForEmployeeAsync(
         Guid employeeId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);

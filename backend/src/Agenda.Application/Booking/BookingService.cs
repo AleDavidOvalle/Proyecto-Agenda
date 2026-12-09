@@ -1,6 +1,7 @@
 using Agenda.Application.Abstractions;
 using Agenda.Application.Availability;
 using Agenda.Application.Common;
+using Agenda.Application.Emails;
 using Agenda.Domain.Appointments;
 
 namespace Agenda.Application.Booking;
@@ -29,6 +30,8 @@ public sealed class BookingService(
     IAppointmentRepository appointments,
     AvailabilityQueries availability,
     IAgendaNotifier notifier,
+    IEmailOutbox outbox,
+    AppointmentEmails emails,
     BusinessCalendar calendar,
     TimeProvider clock)
 {
@@ -50,6 +53,10 @@ public sealed class BookingService(
 
             var appointment = Appointment.Book(employee, service, startUtc, customer, clock.GetUtcNow().UtcDateTime);
             appointments.Add(appointment);
+
+            // El correo de confirmación con el link para cancelar se guarda junto con la cita (D-14, D-15).
+            var cancellationCode = appointment.IssueCancellationCode();
+            outbox.Enqueue(emails.Confirmation(appointment, service.Name, employee.Name, cancellationCode));
 
             // Si otra persona reservó el mismo turno entre la consulta y este guardado, la base de datos
             // la rechaza aquí (D-03) y el cliente recibe SlotUnavailableException.
