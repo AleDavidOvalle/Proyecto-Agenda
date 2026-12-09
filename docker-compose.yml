@@ -1,0 +1,54 @@
+# Entorno de demostración para correr todo en una máquina (D-17): no es una configuración de producción.
+# Antes de la primera vez: copiar .env.example a .env y poner las claves. Luego: docker compose up --build
+# Página: http://localhost:8080 · Correos (Mailpit): http://localhost:8025 · Swagger: http://localhost:8080/swagger
+
+name: agenda
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_PASSWORD:?Falta SQL_PASSWORD en el archivo .env (copia .env.example)}
+    volumes:
+      - db-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build: ./backend
+    environment:
+      # En Development la API aplica las migraciones, crea la barbería de ejemplo y muestra Swagger.
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Agenda: Server=db;Database=Agenda;User Id=sa;Password=${SQL_PASSWORD:?Falta SQL_PASSWORD en el archivo .env};TrustServerCertificate=True
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Falta JWT_SIGNING_KEY en el archivo .env (copia .env.example)}
+      App__PublicUrl: http://localhost:8080
+      Email__SmtpHost: mailpit
+      Email__SmtpPort: "1025"
+      # Sin esto, cada consulta de los procesos en segundo plano (cada 10 s) sale en el log.
+      Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command: Warning
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+
+volumes:
+  db-data:
