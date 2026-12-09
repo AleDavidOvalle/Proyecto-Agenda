@@ -8,6 +8,7 @@ namespace Agenda.Domain.Appointments;
 public sealed class Appointment : Entity
 {
     private readonly List<AppointmentSlot> _slots = [];
+    private readonly List<IssuedCancellationCode> _cancellationCodes = [];
 
     public Guid EmployeeId { get; private set; }
 
@@ -21,8 +22,17 @@ public sealed class Appointment : Entity
 
     public AppointmentStatus Status { get; private set; }
 
-    /// <summary>El hash del código del link para cancelar (D-15); el código mismo no se guarda.</summary>
-    public string? CancellationCodeHash { get; private set; }
+    /// <summary>Los códigos de los links para cancelar, uno por correo (D-15, D-16). Solo se guardan sus hashes.</summary>
+    public IReadOnlyCollection<IssuedCancellationCode> CancellationCodes => _cancellationCodes.AsReadOnly();
+
+    /// <summary>
+    /// Desde cuándo toca el recordatorio: 24 horas antes de la cita. Es null si se reservó con menos de 24 horas de
+    /// anticipación: el correo de confirmación acaba de llegar y otro sobraría.
+    /// </summary>
+    public DateTime? ReminderDueUtc { get; private set; }
+
+    /// <summary>Cuándo se puso el recordatorio en la bandeja de salida. Marca que ya no hay que volver a mandarlo.</summary>
+    public DateTime? ReminderQueuedUtc { get; private set; }
 
     /// <summary>Los bloques de 15 minutos que ocupa la cita (D-03).</summary>
     public IReadOnlyCollection<AppointmentSlot> Slots => _slots.AsReadOnly();
@@ -59,6 +69,9 @@ public sealed class Appointment : Entity
             Status = AppointmentStatus.Confirmed,
         };
 
+        var reminderDue = startUtc - BookingPolicy.ReminderLeadTime;
+        appointment.ReminderDueUtc = reminderDue > nowUtc ? reminderDue : null;
+
         for (var slot = appointment.StartUtc; slot < appointment.EndUtc; slot += SlotGrid.SlotLength)
             appointment._slots.Add(new AppointmentSlot(employee.Id, slot));
 
@@ -66,19 +79,32 @@ public sealed class Appointment : Entity
     }
 
     /// <summary>
-    /// Crea el código del link para cancelar y devuelve el código en claro, para ponerlo en el correo. Solo se guarda
-    /// su hash: después de este momento nadie puede volver a obtener el código.
+    /// Crea un código para el link de cancelar y lo devuelve en claro, para ponerlo en el correo. Solo se guarda su
+    /// hash: después de este momento nadie puede volver a obtener el código. Los códigos anteriores siguen sirviendo.
     /// </summary>
-    public string IssueCancellationCode()
+    public string IssueCancellationCode(DateTime nowUtc)
     {
         var code = CancellationCode.Generate();
-        CancellationCodeHash = CancellationCode.Hash(code);
+        _cancellationCodes.Add(new IssuedCancellationCode(CancellationCode.Hash(code), nowUtc));
         return code;
     }
 
-    /// <summary>Si el código del link es el de esta cita.</summary>
+    /// <summary>Si el código del link es uno de los de esta cita.</summary>
     public bool MatchesCancellationCode(string code) =>
-        CancellationCodeHash is not null && !string.IsNullOrEmpty(code) && CancellationCode.Matches(code, CancellationCodeHash);
+        !string.IsNullOrEmpty(code) && _cancellationCodes.Any(issued => CancellationCode.Matches(code, issued.Hash));
+
+    /// <summary>Si toca mandar el recordatorio: la cita sigue confirmada, ya es la hora y no se ha mandado.</summary>
+    public bool IsReminderDue(DateTime nowUtc) =>
+        Status == AppointmentStatus.Confirmed && ReminderDueUtc <= nowUtc && ReminderQueuedUtc is null;
+
+    /// <summary>Marca que el recordatorio ya se puso en la bandeja de salida, para no mandarlo dos veces.</summary>
+    public void MarkReminderQueued(DateTime nowUtc)
+    {
+        if (!IsReminderDue(nowUtc))
+            throw new InvalidOperationException("The reminder is not due.");
+
+        ReminderQueuedUtc = nowUtc;
+    }
 
     /// <summary>Regla 5: el cliente cancela con su link hasta 2 horas antes.</summary>
     public void CancelByCustomer(DateTime nowUtc)

@@ -27,14 +27,16 @@ namespace Agenda.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("CancellationCodeHash")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("EndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReminderDueUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReminderQueuedUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<Guid>("ServiceId")
@@ -49,6 +51,9 @@ namespace Agenda.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReminderDueUtc")
+                        .HasFilter("[ReminderQueuedUtc] IS NULL AND [ReminderDueUtc] IS NOT NULL");
 
                     b.HasIndex("ServiceId");
 
@@ -254,6 +259,28 @@ namespace Agenda.Infrastructure.Persistence.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("AppointmentId");
                         });
+
+                    b.OwnsMany("Agenda.Domain.Appointments.IssuedCancellationCode", "CancellationCodes", b1 =>
+                        {
+                            b1.Property<Guid>("AppointmentId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Hash")
+                                .HasMaxLength(64)
+                                .HasColumnType("nvarchar(64)");
+
+                            b1.Property<DateTime>("IssuedUtc")
+                                .HasColumnType("datetime2");
+
+                            b1.HasKey("AppointmentId", "Hash");
+
+                            b1.ToTable("AppointmentCancellationCodes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("AppointmentId");
+                        });
+
+                    b.Navigation("CancellationCodes");
 
                     b.Navigation("Customer")
                         .IsRequired();

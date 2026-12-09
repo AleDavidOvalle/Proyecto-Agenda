@@ -29,6 +29,16 @@ internal sealed class AppointmentRepository(AgendaDbContext db) : IAppointmentRe
             .OrderBy(a => a.StartUtc)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Appointment>> GetDueForReminderAsync(
+        DateTime nowUtc, int max, CancellationToken cancellationToken) =>
+        await db.Appointments
+            .Where(a => a.Status == AppointmentStatus.Confirmed
+                        && a.ReminderDueUtc <= nowUtc
+                        && a.ReminderQueuedUtc == null)
+            .OrderBy(a => a.ReminderDueUtc)
+            .Take(max)
+            .ToListAsync(cancellationToken);
+
     public void Add(Appointment appointment) => db.Appointments.Add(appointment);
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken)
