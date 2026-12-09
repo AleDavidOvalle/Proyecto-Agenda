@@ -3,7 +3,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  IsActiveMatchOptions,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { AuthSession } from '../core/auth/auth-session';
 
 /** El marco del panel: el menú (Agenda, Servicios…) y la sesión; cada sección se muestra debajo (D-21). */
@@ -34,7 +40,7 @@ import { AuthSession } from '../core/auth/auth-session';
             [routerLink]="link.path"
             routerLinkActive
             #active="routerLinkActive"
-            [routerLinkActiveOptions]="{ exact: true }"
+            [routerLinkActiveOptions]="activeOptions"
             [active]="active.isActive"
           >
             <mat-icon>{{ link.icon }}</mat-icon> {{ link.label }}
@@ -96,6 +102,11 @@ import { AuthSession } from '../core/auth/auth-session';
       .tabs mat-icon {
         display: none;
       }
+
+      .tabs a {
+        min-width: 0;
+        padding: 0 12px;
+      }
     }
   `,
 })
@@ -103,9 +114,18 @@ export class PanelShell {
   protected readonly session = inject(AuthSession);
   private readonly router = inject(Router);
 
+  /** La pestaña se marca por la ruta, aunque traiga parámetros (por ejemplo, la agenda con ?fecha=). */
+  protected readonly activeOptions: IsActiveMatchOptions = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    matrixParams: 'ignored',
+    fragment: 'ignored',
+  };
+
   protected readonly links = [
     { path: '/panel', label: 'Agenda', icon: 'calendar_month' },
     { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut' },
+    { path: '/panel/empleados', label: 'Empleados', icon: 'group' },
   ];
 
   protected logout(): void {

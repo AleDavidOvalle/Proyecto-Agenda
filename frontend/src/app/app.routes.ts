@@ -33,6 +33,11 @@ export const routes: Routes = [
         title: 'Panel · Servicios',
         loadComponent: () => import('./panel/services-page').then((m) => m.ServicesPage),
       },
+      {
+        path: 'empleados',
+        title: 'Panel · Empleados',
+        loadComponent: () => import('./panel/employees-page').then((m) => m.EmployeesPage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

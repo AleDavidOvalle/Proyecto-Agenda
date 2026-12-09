@@ -22,6 +22,13 @@ internal sealed class AppointmentRepository(AgendaDbContext db) : IAppointmentRe
             .Where(a => a.EmployeeId == employeeId && a.StartUtc < toUtc && a.EndUtc > fromUtc)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Appointment>> GetConfirmedForEmployeeFromAsync(
+        Guid employeeId, DateTime fromUtc, CancellationToken cancellationToken) =>
+        await db.Appointments
+            .Where(a => a.EmployeeId == employeeId && a.Status == AppointmentStatus.Confirmed && a.StartUtc >= fromUtc)
+            .OrderBy(a => a.StartUtc)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Appointment>> GetBetweenAsync(
         DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
         await db.Appointments

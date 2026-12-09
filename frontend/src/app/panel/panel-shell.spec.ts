@@ -22,6 +22,7 @@ describe('PanelShell', () => {
     expect(links).toEqual([
       ['calendar_month Agenda', '/panel'],
       ['content_cut Servicios', '/panel/servicios'],
+      ['group Empleados', '/panel/empleados'],
     ]);
     expect(element.textContent).toContain('Administrador');
 
