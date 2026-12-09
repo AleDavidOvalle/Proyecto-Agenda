@@ -2,122 +2,104 @@
 
 [![CI](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml/badge.svg)](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml)
 
-Sistema de citas para negocios pequeños (barbería, consultorio, spa). El negocio configura sus
-servicios, empleados y horarios; el cliente entra a una página pública, ve los turnos libres y
-reserva sin crear cuenta.
+Sistema de citas para negocios pequeños. El cliente entra a una página pública, elige servicio, quién lo atiende y
+la hora, y reserva sin crear cuenta. El negocio ve su agenda del día en un panel que se actualiza solo cuando entra
+una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-## Estado actual
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 184 pruebas automáticas. La regla más importante, que
+un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
+base real.
 
-Proyecto en construcción, semana 4 de 4.
+![Panel del negocio: la agenda del día con una columna por empleado y el detalle de una cita](docs/img/panel.png)
 
-- ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
-  que no debe (`tests/Agenda.ArchitectureTests`).
-- ✅ **Dominio:** servicios, empleados (horario semanal, descansos, días libres), citas con sus estados y el
-  cálculo de turnos libres, con 82 pruebas unitarias (`tests/Agenda.UnitTests`).
-- ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
-  base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
-  real (Testcontainers): solo una se guarda.
-- ✅ **API de reservas:** servicios, turnos libres (con un empleado o "cualquiera") y reservar, con Swagger.
-  Los errores de negocio responden 400/404/409 en formato ProblemDetails. Una prueba lanza 10 reservas HTTP
-  simultáneas del mismo turno: 1 recibe 201 y 9 reciben 409.
-- ✅ **Login del panel:** JWT de 8 horas, contraseñas con hash PBKDF2 y una tabla propia de usuarios (D-10). Las
-  pruebas cubren token ausente, firmado con otra clave y vencido: los tres reciben 401.
-- ✅ **Página pública de reservas (Angular):** servicio → quién atiende (o "cualquiera") → día y hora → datos →
-  confirmación, con Angular Material. Si otra persona toma el turno mientras el cliente llena sus datos, la página lo
-  avisa y le muestra las horas que siguen libres.
-- ✅ **Panel del negocio (Angular):** login y agenda del día con los datos de contacto de cada cliente. El token va en
-  `sessionStorage` y solo se envía a la API del panel (D-12); si vence, el panel vuelve al login.
-- ✅ **Agenda en tiempo real (SignalR):** cuando un cliente reserva, el panel abierto en ese día se actualiza solo
-  (D-13). El hub exige el mismo JWT del panel; una prueba de integración conecta un cliente de SignalR, reserva y
-  espera el aviso.
-- ✅ **Correos y link para cancelar:** la confirmación sale por una bandeja de salida guardada en la misma transacción
-  que la cita (D-14), con un link para cancelar cuyo código solo se guarda como hash (D-15). El cliente cancela hasta
-  2 horas antes y el turno vuelve a quedar libre.
-- ✅ **Recordatorio 24 horas antes:** un proceso en segundo plano lo encola una sola vez, con su propio link para
-  cancelar; el de la confirmación sigue sirviendo (D-16).
-- ✅ **Diseño (D-18):** "Barbería La Navaja", con un tema propio de Material (azul tinta y cobre). El panel muestra el
-  día como una agenda de verdad: una columna por empleado, su horario y sus descansos, cada cita del alto de su
-  duración y la hora actual marcada. La reserva va en dos columnas, con el resumen siempre a la vista.
-- ✅ **Docker (D-17):** `docker compose up` levanta SQL Server, la API, el frontend con nginx y Mailpit, con los
-  secretos en un `.env` que no se sube.
-- ✅ **Integración continua (D-19):** en cada PR, GitHub Actions compila y corre todas las pruebas (incluida la de
-  concurrencia contra SQL Server real), compila el frontend y construye las imágenes de Docker.
-- ✅ **Estados de una cita desde el panel (D-20):** atendida, no asistió o cancelada por el negocio, un endpoint por
-  acción. Si el negocio cancela, el turno se libera y al cliente le llega un correo.
-- ⏳ **Siguiente:** README final con capturas.
+## Qué hace
 
-Lo más interesante para revisar:
+**El cliente** (página pública, sin cuenta)
+- Elige el servicio, el empleado (o "cualquiera") y una hora libre. Solo ve turnos que de verdad están libres:
+  horario del empleado, menos descansos, días libres y citas tomadas.
+- Si otra persona toma el turno mientras llena sus datos, la página se lo dice y le muestra las horas que siguen libres.
+- Recibe la confirmación por correo y un recordatorio 24 horas antes. Los dos traen un link para cancelar, que funciona
+  hasta 2 horas antes de la cita.
 
-- [`AvailabilityCalculator.cs`](backend/src/Agenda.Domain/Scheduling/AvailabilityCalculator.cs): turnos
-  libres = horario − descansos − días libres − citas tomadas, en la zona horaria del negocio.
-- [`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs): las reglas de reserva y
-  cancelación viven en la entidad, no en los controllers.
-- [`AppointmentPersistenceTests.cs`](backend/tests/Agenda.IntegrationTests/Persistence/AppointmentPersistenceTests.cs):
-  la prueba de concurrencia contra SQL Server.
-- [`docs/decisiones.md`](docs/decisiones.md): por qué se tomó cada decisión de arquitectura.
+**El negocio** (panel con login)
+- Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
+  una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente.
+- La agenda se actualiza sola cuando un cliente reserva o cancela (SignalR).
+- Marca una cita como atendida o como "no asistió", o la cancela. Si la cancela, el turno se libera y al cliente le
+  llega un correo.
 
-```bash
-cd backend && dotnet test   # las pruebas de integración necesitan Docker encendido
-cd frontend && npm test
+| Reserva | Confirmación |
+| --- | --- |
+| ![Página de reservas: calendario, horas libres agrupadas por mañana y tarde, y el resumen de la reserva](docs/img/reserva.png) | ![Pantalla de reserva confirmada](docs/img/confirmacion.png) |
+
+| Correo de confirmación (Mailpit) | En el celular |
+| --- | --- |
+| ![Correo de confirmación con el link para cancelar](docs/img/correo.png) | <img src="docs/img/reserva-movil.png" alt="Reserva en el celular" width="48%"> <img src="docs/img/panel-movil.png" alt="Agenda del panel en el celular" width="48%"> |
+
+## Lo que vale la pena revisar del código
+
+- **No hay doble reserva, ni con reservas simultáneas.** Cada cita ocupa bloques de 15 minutos, y un índice único
+  filtrado en SQL Server impide que dos bloques activos del mismo empleado empiecen a la misma hora
+  ([`AppointmentConfiguration.cs`](backend/src/Agenda.Infrastructure/Persistence/Configurations/AppointmentConfiguration.cs),
+  D-03). Al cancelar, los bloques se marcan como liberados en vez de borrarse (D-07). Dos pruebas lanzan 10 reservas
+  simultáneas del mismo turno contra un SQL Server real (Testcontainers): una contra el repositorio
+  ([`AppointmentPersistenceTests.cs`](backend/tests/Agenda.IntegrationTests/Persistence/AppointmentPersistenceTests.cs))
+  y otra por HTTP ([`BookingApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/BookingApiTests.cs)): 1 recibe
+  201 y 9 reciben 409.
+- **Las reglas de negocio viven en el dominio.**
+  [`AvailabilityCalculator.cs`](backend/src/Agenda.Domain/Scheduling/AvailabilityCalculator.cs) calcula los turnos
+  libres y [`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs) decide qué cambios de estado se
+  permiten. Los controllers no tienen ningún `if`. Una prueba de arquitectura falla si una capa depende de otra que no
+  debe ([`LayerDependencyTests.cs`](backend/tests/Agenda.ArchitectureTests/LayerDependencyTests.cs)).
+- **Ningún correo se pierde.** La cita y su correo se guardan en la misma transacción, en una bandeja de salida
+  (outbox), y un proceso en segundo plano los envía con reintentos
+  ([`OutboxProcessor.cs`](backend/src/Agenda.Infrastructure/Email/OutboxProcessor.cs), D-14).
+- **El link para cancelar no se puede falsificar.** Lleva un código aleatorio de 32 bytes y en la base solo se guarda su
+  hash SHA-256, que se compara en tiempo constante
+  ([`CancellationCode.cs`](backend/src/Agenda.Domain/Appointments/CancellationCode.cs), D-15).
+- **Zonas horarias.** La base guarda UTC; los turnos se calculan y se muestran en la zona del negocio
+  ([`BusinessCalendar.cs`](backend/src/Agenda.Application/Common/BusinessCalendar.cs)). El panel nunca pasa las horas a
+  la zona del navegador ([`agenda-layout.ts`](frontend/src/app/panel/agenda-layout.ts)).
+- **Tiempo real.** El hub de SignalR exige el mismo JWT del panel y solo avisa qué día cambió; el panel vuelve a pedir
+  ese día ([`AgendaHub.cs`](backend/src/Agenda.Api/Realtime/AgendaHub.cs), D-13).
+- **CI.** En cada PR, GitHub Actions corre todas las pruebas (incluida la de concurrencia contra SQL Server), compila el
+  frontend y construye las imágenes de Docker ([`ci.yml`](.github/workflows/ci.yml), D-19).
+
+Cada decisión de arquitectura, con lo que se descartó y por qué, está en [`docs/decisiones.md`](docs/decisiones.md).
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    browser["Navegador<br/>Angular 22"] -->|"/ · /api · /hubs"| nginx
+    nginx -->|"/api, /hubs (WebSocket)"| api["API ASP.NET Core<br/>.NET 10"]
+    api --> sql[("SQL Server")]
+    api -->|SMTP| mail["Mailpit<br/>(correos de prueba)"]
 ```
 
-## Stack
-
-- **Backend:** .NET 10 (LTS), ASP.NET Core Web API, EF Core, SQL Server, JWT, SignalR
-- **Frontend:** Angular 22 (standalone, signals)
-- **Pruebas:** xUnit, WebApplicationFactory, Testcontainers (SQL Server)
-- **Infra:** Docker, docker-compose, GitHub Actions
-
-## Estructura
+La página y la API comparten el mismo origen (nginx en Docker, el proxy de Angular en desarrollo), así que la API no
+necesita CORS (D-11). El backend sigue Clean Architecture:
 
 ```
 backend/
   src/
-    Agenda.Domain/          Entidades y reglas puras (sin dependencias)
-    Agenda.Application/     Casos de uso, DTOs, interfaces (depende de Domain)
-    Agenda.Infrastructure/  EF Core, SQL Server, correo (depende de Application)
-    Agenda.Api/             Controllers, auth, SignalR, composición
+    Agenda.Domain/          Entidades y reglas puras (no depende de nada)
+    Agenda.Application/     Casos de uso, DTOs e interfaces (depende de Domain)
+    Agenda.Infrastructure/  EF Core, SQL Server, correo, procesos en segundo plano
+    Agenda.Api/             Controllers, JWT, SignalR; solo compone
   tests/
-    Agenda.UnitTests/         Reglas de dominio y casos de uso
-    Agenda.IntegrationTests/  API completa contra SQL Server real
-frontend/                   Angular: página pública de reservas + panel del negocio
+    Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
+    Agenda.ArchitectureTests/  Dependencias entre capas (4)
+    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
+frontend/                   Angular: página de reservas y panel del negocio (51 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
-## Alcance (MVP)
+**Stack:** .NET 10 (LTS), ASP.NET Core, EF Core 10, SQL Server, JWT, SignalR, MailKit · Angular 22 (standalone,
+signals, zoneless), Angular Material · xUnit, WebApplicationFactory, Testcontainers, NetArchTest, Vitest · Docker,
+nginx, GitHub Actions.
 
-**Negocio (panel con login)**
-- Servicios: nombre, duración, precio, activo/inactivo.
-- Empleados: qué servicios presta cada uno.
-- Horario semanal por empleado, descansos y días libres.
-- Calendario del día/semana que se actualiza en tiempo real cuando entra una cita (SignalR).
-- Cambiar el estado de una cita: confirmada, atendida, no asistió, cancelada.
-
-**Cliente (página pública, sin cuenta)**
-- Elige servicio → empleado (o "cualquiera") → día → hora libre.
-- Deja nombre, correo y teléfono, y recibe la confirmación por correo.
-- Recordatorio automático 24 h antes, con link para cancelar.
-
-## Reglas de negocio
-
-1. Un turno libre = horario del empleado − descansos − días libres − citas ya tomadas.
-2. Los turnos se ofrecen cada 15 minutos y caben completos (la duración del servicio no se corta).
-3. **No hay doble reserva**, ni siquiera si dos clientes reservan el mismo turno al mismo tiempo.
-   Se garantiza en la base de datos, no solo en el código.
-4. No se reserva en el pasado ni con menos de 1 hora de anticipación.
-5. El cliente puede cancelar hasta 2 horas antes, con el link de su correo.
-6. Nada se borra: los servicios y empleados se desactivan y las citas cambian de estado.
-
-## Hoja de ruta
-
-| Semana | Entrega |
-| --- | --- |
-| 1 | Dominio y cálculo de disponibilidad con pruebas unitarias. EF Core + SQL Server + migraciones. |
-| 2 | API de reservas (con la prueba de concurrencia), auth JWT del panel, Swagger. |
-| 3 | Frontend: página pública de reservas y panel del negocio. SignalR. |
-| 4 | Correos y recordatorios (BackgroundService), Docker, GitHub Actions, README final con capturas (sin despliegue, D-06). |
-
-## Puesta en marcha
+## Cómo probarlo
 
 ### Con Docker (lo más rápido)
 
@@ -136,32 +118,43 @@ docker compose up --build
 | Swagger | http://localhost:8080/swagger |
 
 Es un entorno de demostración, no de producción (D-17): la API corre en modo Development, así que al arrancar aplica
-las migraciones y crea la barbería de ejemplo. Los datos quedan en un volumen; `docker compose down -v` los borra.
+las migraciones y crea la barbería de ejemplo (3 servicios, 2 empleados y el usuario del panel). Los datos quedan en
+un volumen; `docker compose down -v` los borra.
 
 ### Sin Docker, para programar
 
-Necesitas el SDK de .NET 10, SQL Server y Docker (para las pruebas de integración y para Mailpit).
-
-Los correos se ven en Mailpit, un buzón de prueba que atrapa todo lo que envía la API:
+Necesitas el SDK de .NET 10, Node 24, SQL Server y Docker (para las pruebas de integración y para Mailpit).
 
 ```bash
 docker run -d --name agenda-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit   # buzón en http://localhost:8025
-```
 
-```bash
 cd backend
 dotnet tool restore
-dotnet run --project src/Agenda.Api
+dotnet run --project src/Agenda.Api      # Swagger en http://localhost:5130/swagger
+
+cd frontend
+npm install
+npm start                                # http://localhost:4200, el panel en /panel
 ```
 
-Se abre Swagger en `http://localhost:5130/swagger`. En desarrollo, la API aplica las migraciones y crea una
-barbería de ejemplo (3 servicios y 2 empleados) y un usuario del panel: `admin@barberia.com` / `Agenda2026!`.
-Para probar el panel en Swagger, inicia sesión con `POST /api/auth/login`, copia el `accessToken` y pégalo en el
-botón **Authorize**. La cadena de conexión está en
-`src/Agenda.Api/appsettings.Development.json`: por defecto usa el SQL Server local con autenticación de Windows.
+La cadena de conexión está en `backend/src/Agenda.Api/appsettings.Development.json` (por defecto, el SQL Server local
+con autenticación de Windows). La clave que firma los tokens también está ahí y sirve solo para desarrollo: fuera de
+desarrollo se pasa por variable de entorno (`Jwt__SigningKey`) y la API no arranca si falta o es muy corta. El servidor
+de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el panel en Swagger, inicia sesión con
+`POST /api/auth/login`, copia el `accessToken` y pégalo en **Authorize**.
+
+### Pruebas
+
+```bash
+cd backend && dotnet test     # 133 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 51 pruebas
+```
+
+## API
 
 | Endpoint | Qué hace |
 | --- | --- |
+| `GET /api/business` | El nombre del negocio (`Business:Name` en la configuración) |
 | `GET /api/services` | Servicios activos |
 | `GET /api/services/{id}/employees` | Empleados que prestan el servicio |
 | `GET /api/availability?serviceId=…&date=2026-12-07` | Turnos libres del día (`employeeId` opcional) |
@@ -169,23 +162,47 @@ botón **Authorize**. La cadena de conexión está en
 | `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
-| `GET /api/business` | El nombre del negocio (sale de `Business:Name` en la configuración) |
-| `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario de ese día y las citas con los datos de contacto |
+| `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario y las citas con los datos de contacto |
 | `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/no-show` | 🔒 El cliente no vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
-Para la página de reservas, con la API corriendo:
+Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
 
-```bash
-cd frontend
-npm install
-npm start   # http://localhost:4200
-```
+## Reglas de negocio
 
-El servidor de Angular pasa las peticiones de `/api` y `/hubs` a la API (`proxy.conf.json`), así que la API no necesita CORS (D-11).
-El panel está en `http://localhost:4200/panel` (usuario `admin@barberia.com`, contraseña `Agenda2026!`).
+1. Un turno libre = horario del empleado − descansos − días libres − citas ya tomadas.
+2. Los turnos se ofrecen cada 15 minutos y caben completos (la duración del servicio no se corta).
+3. **No hay doble reserva**, ni siquiera si dos clientes reservan el mismo turno al mismo tiempo. Se garantiza en la
+   base de datos, no solo en el código.
+4. No se reserva en el pasado ni con menos de 1 hora de anticipación.
+5. El cliente puede cancelar hasta 2 horas antes, con el link de su correo. El negocio puede cancelar en cualquier
+   momento.
+6. Nada se borra: los servicios y empleados se desactivan y las citas cambian de estado.
 
-La clave con la que se firman los tokens está en `appsettings.Development.json` y sirve solo para desarrollo. Fuera de
-desarrollo se pasa por variable de entorno (`Jwt__SigningKey`) y la API no arranca si falta o es muy corta.
+## Lo que falta
+
+El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
+
+- **Configurar el negocio desde el panel.** Los servicios, empleados, horarios, descansos y días libres ya existen en
+  el dominio, con sus reglas y pruebas, pero hoy solo se cargan con los datos de ejemplo. Falta la pantalla para
+  administrarlos.
+- **Vista de semana** en el panel; hoy se ve un día a la vez.
+- **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
+- **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
+  permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
+- **Casos de borde conocidos:** si el cliente cancela en el mismo instante en que se encola su recordatorio, podría
+  llegarle el recordatorio de una cita cancelada; se evitaría con concurrencia optimista (`rowversion`, D-16). La
+  bandeja de salida supone una sola instancia de la API (D-14).
+
+## Cómo se construyó
+
+En cuatro semanas, un paso por PR, cada uno con sus pruebas y su decisión anotada:
+
+| Semana | Entrega |
+| --- | --- |
+| 1 | Dominio y cálculo de disponibilidad con pruebas unitarias. EF Core + SQL Server + migraciones. |
+| 2 | API de reservas con la prueba de concurrencia, login del panel con JWT, Swagger. |
+| 3 | Página pública de reservas y panel del negocio en Angular. SignalR. |
+| 4 | Correos con outbox y recordatorio, diseño, estados de una cita, Docker, GitHub Actions y este README. |
