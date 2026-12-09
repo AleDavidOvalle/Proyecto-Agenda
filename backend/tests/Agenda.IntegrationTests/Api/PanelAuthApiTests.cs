@@ -1,0 +1,174 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text;
+using Agenda.Application.Abstractions;
+using Agenda.Application.Auth;
+using Agenda.Application.Booking;
+using Agenda.Application.Panel;
+using Agenda.Domain.Employees;
+using Agenda.Domain.Services;
+using Agenda.Domain.Staff;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
+
+namespace Agenda.IntegrationTests.Api;
+
+/// <summary>El login del panel y la protección de /api/panel, con la API completa y SQL Server real.</summary>
+public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
+{
+    private const string Password = "Secreta123!";
+
+    private static readonly TimeSpan BogotaOffset = TimeSpan.FromHours(-5);
+    private static readonly DateOnly Day = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(3));
+
+    private readonly HttpClient _client = factory.CreateClient();
+
+    /// <summary>Crea un usuario con un correo único, para que las pruebas no choquen entre sí.</summary>
+    private async Task<StaffUser> SeedUserAsync(bool active = true)
+    {
+        var hasher = factory.Services.GetRequiredService<IPasswordHasher>();
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", "Ana", hasher.Hash(Password));
+        if (!active)
+            user.Deactivate();
+
+        await using var db = factory.CreateDbContext();
+        db.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
+    private Task<HttpResponseMessage> LoginAsync(string email, string password) =>
+        _client.PostAsJsonAsync("/api/auth/login", new LoginCommand(email, password));
+
+    private async Task<string> LoginAndGetTokenAsync()
+    {
+        var user = await SeedUserAsync();
+        var response = await LoginAsync(user.Email, Password);
+        var result = await response.Content.ReadFromJsonAsync<LoginResultDto>();
+        return result!.AccessToken;
+    }
+
+    private Task<HttpResponseMessage> GetDayAsync(string? token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/panel/appointments?date={Day:yyyy-MM-dd}");
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return _client.SendAsync(request);
+    }
+
+    /// <summary>Un token con el mismo formato que los de la API, pero firmado con la clave que se indique.</summary>
+    private static string ForgeToken(string signingKey, DateTime expiresUtc) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "Agenda.Api",
+            Audience = "Agenda.Panel",
+            IssuedAt = expiresUtc.AddHours(-8),
+            NotBefore = expiresUtc.AddHours(-8),
+            Expires = expiresUtc,
+            Subject = new ClaimsIdentity([new Claim(JwtRegisteredClaimNames.Sub, Guid.NewGuid().ToString())]),
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)), SecurityAlgorithms.HmacSha256),
+        });
+
+    [Fact]
+    public async Task Login_ValidCredentials_ReturnsATokenThatLastsEightHours()
+    {
+        var user = await SeedUserAsync();
+
+        var response = await LoginAsync(user.Email, Password);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<LoginResultDto>();
+        Assert.False(string.IsNullOrEmpty(result!.AccessToken));
+        Assert.InRange(result.ExpiresAt - DateTimeOffset.UtcNow, TimeSpan.FromHours(7.9), TimeSpan.FromHours(8));
+    }
+
+    [Fact]
+    public async Task Login_WrongPassword_ReturnsUnauthorizedWithTheMessageInSpanish()
+    {
+        var user = await SeedUserAsync();
+
+        var response = await LoginAsync(user.Email, "otra-contraseña");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Correo o contraseña incorrectos.", problem!.Title);
+    }
+
+    [Fact]
+    public async Task Login_DeactivatedUser_ReturnsUnauthorized()
+    {
+        var user = await SeedUserAsync(active: false);
+
+        var response = await LoginAsync(user.Email, Password);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Panel_WithoutToken_ReturnsUnauthorizedAsProblemDetails()
+    {
+        var response = await GetDayAsync(token: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal("Necesitas iniciar sesión.", problem!.Title);
+    }
+
+    [Fact]
+    public async Task Panel_TokenSignedWithAnotherKey_ReturnsUnauthorized()
+    {
+        // Alguien arma su propio token con los mismos datos, pero no conoce la clave de la API.
+        var forged = ForgeToken("una-clave-que-la-api-no-conoce-0123456789", DateTime.UtcNow.AddHours(1));
+
+        var response = await GetDayAsync(forged);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Panel_ExpiredToken_ReturnsUnauthorized()
+    {
+        // Firmado con la clave correcta, pero venció hace 2 minutos (más que el minuto de tolerancia).
+        var expired = ForgeToken(ApiFactory.JwtSigningKey, DateTime.UtcNow.AddMinutes(-2));
+
+        var response = await GetDayAsync(expired);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Panel_WithToken_ReturnsTheDayAppointmentsWithCustomerContact()
+    {
+        var service = Service.Create("Corte", TimeSpan.FromMinutes(30), 25_000m);
+        var employee = Employee.Create("Laura");
+        employee.AssignService(service.Id);
+        foreach (var day in Enum.GetValues<DayOfWeek>())
+            employee.SetWorkingHours(day, new TimeOnly(9, 0), new TimeOnly(12, 0));
+        await using (var db = factory.CreateDbContext())
+        {
+            db.AddRange(service, employee);
+            await db.SaveChangesAsync();
+        }
+
+        var start = new DateTimeOffset(Day.ToDateTime(new TimeOnly(10, 0)), BogotaOffset);
+        var booking = await _client.PostAsJsonAsync("/api/appointments",
+            new BookAppointmentCommand(service.Id, employee.Id, start, "Ana Pérez", "ana@correo.com", "3001234567"));
+        var booked = await booking.Content.ReadFromJsonAsync<AppointmentDto>();
+
+        var response = await GetDayAsync(await LoginAndGetTokenAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var agenda = await response.Content.ReadFromJsonAsync<List<PanelAppointmentDto>>();
+        var appointment = Assert.Single(agenda!, a => a.Id == booked!.Id);
+        Assert.Equal(start, appointment.Start);
+        Assert.Equal("Corte", appointment.ServiceName);
+        Assert.Equal("Laura", appointment.EmployeeName);
+        Assert.Equal("ana@correo.com", appointment.CustomerEmail);
+        Assert.Equal("Confirmed", appointment.Status);
+    }
+}

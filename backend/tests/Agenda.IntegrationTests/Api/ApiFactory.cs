@@ -10,12 +10,16 @@ namespace Agenda.IntegrationTests.Api;
 /// <summary>Levanta la API completa en memoria, conectada a un SQL Server real en Docker.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>La clave con la que la API de prueba firma y valida los tokens.</summary>
+    public const string JwtSigningKey = "clave-de-las-pruebas-de-integracion-0123456789";
+
     private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing"); // Sin datos de ejemplo: cada prueba crea los suyos.
         builder.UseSetting("ConnectionStrings:Agenda", _container.GetConnectionString());
+        builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
     }
 
     public AgendaDbContext CreateDbContext() =>

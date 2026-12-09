@@ -8,6 +8,9 @@ public interface IAppointmentRepository
     Task<IReadOnlyList<Appointment>> GetForEmployeeAsync(
         Guid employeeId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
 
+    /// <summary>Todas las citas que se cruzan con el rango, de cualquier empleado y estado, ordenadas por hora.</summary>
+    Task<IReadOnlyList<Appointment>> GetBetweenAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
+
     void Add(Appointment appointment);
 
     /// <summary>

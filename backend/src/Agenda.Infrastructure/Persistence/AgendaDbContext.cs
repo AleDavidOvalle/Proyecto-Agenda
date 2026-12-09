@@ -1,6 +1,7 @@
 using Agenda.Domain.Appointments;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
+using Agenda.Domain.Staff;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -13,6 +14,8 @@ public sealed class AgendaDbContext(DbContextOptions<AgendaDbContext> options) :
     public DbSet<Employee> Employees => Set<Employee>();
 
     public DbSet<Appointment> Appointments => Set<Appointment>();
+
+    public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AgendaDbContext).Assembly);
