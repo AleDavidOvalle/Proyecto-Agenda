@@ -190,3 +190,20 @@ concurrencia contra la base. Los paquetes de NuGet, los de npm y las capas de Do
 Si llega otro push a la misma rama, la corrida anterior se cancela. El workflow solo tiene permiso de lectura sobre el
 repositorio. No hay despliegue (D-06). Que un PR no se pueda fusionar con el CI en rojo se configura en GitHub, en
 las reglas de la rama `main`.
+
+## D-20 · El negocio cambia el estado de una cita con un endpoint por acción
+Desde el detalle de una cita en el panel, el negocio la marca como atendida o como "no asistió", o la cancela. Cada
+acción tiene su endpoint (`POST /api/panel/appointments/{id}/attended`, `/no-show` y `/cancel`), y cada uno llama a su
+método de la entidad, donde ya estaban las reglas: solo cambia una cita confirmada (atendida, no asistió y cancelada
+son estados finales), y atendida o no asistió solo desde la hora de inicio. Se descartó un `PATCH` con el estado nuevo:
+el cliente podría pedir cualquier estado (por ejemplo, volver una cancelada a confirmada) y habría que traducir cada
+uno a su regla con un `switch` en Application. Con un endpoint por acción, un cambio que no existe ni siquiera se puede
+pedir. Es como ya funcionaba la cancelación del cliente (D-15).
+
+Si el negocio cancela, el turno vuelve a quedar libre (D-07) y al cliente le llega un correo con una disculpa y el
+link para reservar otra: sin ese aviso llegaría a una cita que ya no existe. El correo va a la bandeja de salida en la
+misma transacción que la cancelación (D-14). Después de cada cambio, los demás paneles abiertos en ese día se
+actualizan por SignalR (D-13). En el panel, "Atendida" y "No asistió" quedan desactivados hasta la hora de la cita, y
+cancelar pide confirmación porque no se puede deshacer; si alguien se salta la pantalla, la API responde 400. No se
+guarda quién hizo cada cambio: un registro de auditoría queda como mejora futura.
+

@@ -217,6 +217,45 @@
               <a [href]="'mailto:' + a.customerEmail">{{ a.customerEmail }}</a>
             </dd>
           </dl>
+
+          @if (a.status === 'Confirmed') {
+            <div class="detail-actions">
+              <div class="detail-row">
+                <button
+                  mat-flat-button
+                  class="attended"
+                  [disabled]="acting() || !hasStarted(a)"
+                  (click)="changeStatus(a, 'attended')"
+                >
+                  <mat-icon>check_circle</mat-icon> Atendida
+                </button>
+                <button
+                  mat-stroked-button
+                  class="no-show"
+                  [disabled]="acting() || !hasStarted(a)"
+                  (click)="changeStatus(a, 'no-show')"
+                >
+                  <mat-icon>person_off</mat-icon> No asistió
+                </button>
+              </div>
+              @if (!hasStarted(a)) {
+                <p class="detail-hint">
+                  "Atendida" y "No asistió" se activan a la hora de la cita.
+                </p>
+              }
+              <button
+                mat-button
+                class="cancel"
+                [disabled]="acting()"
+                (click)="changeStatus(a, 'cancel')"
+              >
+                <mat-icon>event_busy</mat-icon> Cancelar cita
+              </button>
+            </div>
+          }
+          @if (actionError(); as error) {
+            <p class="detail-error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
+          }
         </aside>
       }
     </div>

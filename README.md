@@ -42,6 +42,8 @@ Proyecto en construcción, semana 4 de 4.
   secretos en un `.env` que no se sube.
 - ✅ **Integración continua (D-19):** en cada PR, GitHub Actions compila y corre todas las pruebas (incluida la de
   concurrencia contra SQL Server real), compila el frontend y construye las imágenes de Docker.
+- ✅ **Estados de una cita desde el panel (D-20):** atendida, no asistió o cancelada por el negocio, un endpoint por
+  acción. Si el negocio cancela, el turno se libera y al cliente le llega un correo.
 - ⏳ **Siguiente:** README final con capturas.
 
 Lo más interesante para revisar:
@@ -169,6 +171,9 @@ botón **Authorize**. La cadena de conexión está en
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
 | `GET /api/business` | El nombre del negocio (sale de `Business:Name` en la configuración) |
 | `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario de ese día y las citas con los datos de contacto |
+| `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
+| `POST /api/panel/appointments/{id}/no-show` | 🔒 El cliente no vino (desde la hora de inicio) |
+| `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Para la página de reservas, con la API corriendo:
