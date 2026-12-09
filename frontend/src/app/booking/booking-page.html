@@ -1,160 +1,234 @@
 <main class="page">
   @if (store.confirmed(); as appointment) {
-    <mat-card appearance="outlined" class="confirmation">
-      <mat-card-header>
-        <mat-icon mat-card-avatar class="confirmation-icon">event_available</mat-icon>
-        <mat-card-title>¡Listo! Tu cita quedó reservada</mat-card-title>
-        <mat-card-subtitle>Guarda estos datos</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <dl class="summary">
-          <dt>Servicio</dt>
-          <dd>{{ appointment.serviceName }}</dd>
-          <dt>Te atiende</dt>
-          <dd>{{ appointment.employeeName }}</dd>
-          <dt>Cuándo</dt>
-          <dd>
-            {{ appointment.start | date: "EEEE d 'de' MMMM" : offsetOf(appointment.start) }},
-            {{ appointment.start | date: 'h:mm a' : offsetOf(appointment.start) }}
-          </dd>
-        </dl>
-      </mat-card-content>
-      <mat-card-actions>
-        <button mat-button (click)="startOver()">Reservar otra cita</button>
-      </mat-card-actions>
-    </mat-card>
+    <section class="confirmation surface-card" aria-live="polite">
+      <span class="check"><mat-icon>check</mat-icon></span>
+      <p class="eyebrow">Reserva confirmada</p>
+      <h1 class="display">¡Listo, {{ customerForm.controls.name.value }}!</h1>
+      <p class="lead">
+        Te enviamos la confirmación a tu correo, con un link por si necesitas cancelar.
+      </p>
+
+      <dl class="summary-list">
+        <dt>Servicio</dt>
+        <dd>{{ appointment.serviceName }}</dd>
+        <dt>Te atiende</dt>
+        <dd>{{ appointment.employeeName }}</dd>
+        <dt>Cuándo</dt>
+        <dd class="capitalize">
+          {{ appointment.start | date: "EEEE d 'de' MMMM" : offsetOf(appointment.start) }},
+          {{ appointment.start | date: 'h:mm a' : offsetOf(appointment.start) }}
+        </dd>
+      </dl>
+
+      <button mat-flat-button (click)="startOver()">Reservar otra cita</button>
+    </section>
   } @else {
-    <h1 class="title">Reserva tu cita</h1>
+    <header class="hero">
+      <p class="eyebrow">Reserva en línea</p>
+      <h1 class="display">Reserva tu cita</h1>
+      <p class="lead">
+        Elige el servicio, quién te atiende y la hora. No necesitas crear una cuenta.
+      </p>
+    </header>
 
     @if (store.error(); as error) {
-      <p class="error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
+      <p class="banner" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
     }
 
-    <mat-stepper linear orientation="vertical">
-      <mat-step label="Servicio" [completed]="!!store.service()">
-        @if (store.services.error()) {
-          <p class="error" role="alert">No pudimos cargar los servicios.</p>
-          <button mat-button (click)="store.services.reload()">Reintentar</button>
-        } @else if (store.services.isLoading()) {
-          <mat-spinner diameter="32" />
-        } @else {
-          <mat-action-list>
-            @for (service of store.services.value(); track service.id) {
-              <button
-                mat-list-item
-                (click)="chooseService(service)"
-                [activated]="service.id === store.service()?.id"
-              >
-                <span matListItemTitle>{{ service.name }}</span>
-                <span matListItemLine>
-                  {{ service.durationMinutes }} min ·
-                  {{ service.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
-                </span>
-              </button>
-            } @empty {
-              <p>Por ahora no hay servicios para reservar.</p>
-            }
-          </mat-action-list>
-        }
-      </mat-step>
-
-      <mat-step label="Quién te atiende" [completed]="!!store.employee()">
-        @if (store.employees.error()) {
-          <p class="error" role="alert">No pudimos cargar los empleados.</p>
-          <button mat-button (click)="store.employees.reload()">Reintentar</button>
-        } @else if (store.employees.isLoading()) {
-          <mat-spinner diameter="32" />
-        } @else {
-          <mat-action-list>
-            <button
-              mat-list-item
-              (click)="chooseEmployee(anyEmployee)"
-              [activated]="store.employee() === anyEmployee"
-            >
-              <span matListItemTitle>Cualquiera</span>
-              <span matListItemLine>Te atiende quien tenga el turno libre</span>
-            </button>
-            @for (employee of store.employees.value() ?? []; track employee.id) {
-              <button
-                mat-list-item
-                (click)="chooseEmployee(employee)"
-                [activated]="employee.id === store.employee()?.id"
-              >
-                <span matListItemTitle>{{ employee.name }}</span>
-              </button>
-            }
-          </mat-action-list>
-        }
-        <button mat-button matStepperPrevious>Atrás</button>
-      </mat-step>
-
-      <mat-step label="Día y hora" [completed]="!!store.start()">
-        <div class="date-time">
-          <mat-calendar
-            [minDate]="today"
-            [selected]="selectedDate()"
-            (selectedChange)="chooseDate($event)"
-          />
-
-          <section class="times" aria-live="polite">
-            @if (!store.date()) {
-              <p>Elige un día en el calendario.</p>
-            } @else if (store.availability.error()) {
-              <p class="error" role="alert">No pudimos cargar las horas libres.</p>
-              <button mat-button (click)="store.availability.reload()">Reintentar</button>
-            } @else if (store.availability.isLoading()) {
+    <div class="layout">
+      <section class="steps surface-card">
+        <mat-stepper
+          linear
+          [orientation]="narrow() ? 'vertical' : 'horizontal'"
+          labelPosition="bottom"
+        >
+          <!-- Un paso ya completado muestra un chulo, no el lápiz de "editar" que trae Material. -->
+          <ng-template matStepperIcon="edit"><mat-icon>check</mat-icon></ng-template>
+          <mat-step label="Servicio" [completed]="!!store.service()">
+            <h2 class="step-title">¿Qué te vas a hacer?</h2>
+            @if (store.services.error()) {
+              <p class="error" role="alert">No pudimos cargar los servicios.</p>
+              <button mat-stroked-button (click)="store.services.reload()">Reintentar</button>
+            } @else if (store.services.isLoading()) {
               <mat-spinner diameter="32" />
             } @else {
-              @for (start of store.times(); track start) {
-                <button
-                  mat-stroked-button
-                  (click)="chooseStart(start)"
-                  [class.selected]="start === store.start()"
-                >
-                  {{ start | date: 'h:mm a' : offsetOf(start) }}
-                </button>
-              } @empty {
-                <p>No hay turnos libres ese día. Prueba con otro.</p>
-              }
+              <div class="options">
+                @for (service of store.services.value(); track service.id) {
+                  <button
+                    class="option"
+                    [class.selected]="service.id === store.service()?.id"
+                    (click)="chooseService(service)"
+                  >
+                    <span class="option-icon"><mat-icon>content_cut</mat-icon></span>
+                    <span class="option-text">
+                      <span class="option-title">{{ service.name }}</span>
+                      <span class="option-sub">{{ service.durationMinutes }} minutos</span>
+                    </span>
+                    <span class="option-price">{{
+                      service.price | currency: 'COP' : 'symbol-narrow' : '1.0-0'
+                    }}</span>
+                  </button>
+                } @empty {
+                  <p>Por ahora no hay servicios para reservar.</p>
+                }
+              </div>
             }
-          </section>
-        </div>
-        <button mat-button matStepperPrevious>Atrás</button>
-      </mat-step>
+          </mat-step>
 
-      <mat-step label="Tus datos" [stepControl]="customerForm">
-        @if (store.start(); as start) {
-          <p class="choice">
-            {{ store.service()?.name }} con {{ store.employee()?.name }} ·
-            {{ start | date: "EEEE d 'de' MMMM, h:mm a" : offsetOf(start) }}
-          </p>
-        }
+          <mat-step label="Quién te atiende" [completed]="!!store.employee()">
+            <h2 class="step-title">¿Con quién?</h2>
+            @if (store.employees.error()) {
+              <p class="error" role="alert">No pudimos cargar los empleados.</p>
+              <button mat-stroked-button (click)="store.employees.reload()">Reintentar</button>
+            } @else if (store.employees.isLoading()) {
+              <mat-spinner diameter="32" />
+            } @else {
+              <div class="options">
+                <button
+                  class="option"
+                  [class.selected]="store.employee() === anyEmployee"
+                  (click)="chooseEmployee(anyEmployee)"
+                >
+                  <span class="option-icon"><mat-icon>groups</mat-icon></span>
+                  <span class="option-text">
+                    <span class="option-title">Cualquiera</span>
+                    <span class="option-sub">Te atiende quien tenga el turno libre</span>
+                  </span>
+                </button>
+                @for (employee of store.employees.value() ?? []; track employee.id) {
+                  <button
+                    class="option"
+                    [class.selected]="employee.id === store.employee()?.id"
+                    (click)="chooseEmployee(employee)"
+                  >
+                    <span class="avatar">{{ initials(employee.name) }}</span>
+                    <span class="option-text">
+                      <span class="option-title">{{ employee.name }}</span>
+                    </span>
+                  </button>
+                }
+              </div>
+            }
+            <div class="step-actions">
+              <button mat-button matStepperPrevious><mat-icon>arrow_back</mat-icon> Atrás</button>
+            </div>
+          </mat-step>
 
-        <form [formGroup]="customerForm" (ngSubmit)="book()" class="customer-form">
-          <mat-form-field>
-            <mat-label>Nombre</mat-label>
-            <input matInput formControlName="name" autocomplete="name" />
-            <mat-error>Escribe tu nombre.</mat-error>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Correo</mat-label>
-            <input matInput type="email" formControlName="email" autocomplete="email" />
-            <mat-error>Escribe un correo válido.</mat-error>
-          </mat-form-field>
-          <mat-form-field>
-            <mat-label>Teléfono</mat-label>
-            <input matInput type="tel" formControlName="phone" autocomplete="tel" />
-            <mat-error>Escribe tu teléfono.</mat-error>
-          </mat-form-field>
+          <mat-step label="Día y hora" [completed]="!!store.start()">
+            <h2 class="step-title">¿Cuándo?</h2>
+            <div class="date-time">
+              <div class="calendar">
+                <mat-calendar
+                  [minDate]="today"
+                  [selected]="selectedDate()"
+                  (selectedChange)="chooseDate($event)"
+                />
+              </div>
 
-          <div class="actions">
-            <button mat-button type="button" matStepperPrevious>Atrás</button>
-            <button mat-flat-button type="submit" [disabled]="store.submitting()">
-              {{ store.submitting() ? 'Reservando…' : 'Reservar' }}
-            </button>
+              <section class="times" aria-live="polite">
+                @if (!store.date()) {
+                  <p class="hint"><mat-icon>event</mat-icon> Elige un día en el calendario.</p>
+                } @else if (store.availability.error()) {
+                  <p class="error" role="alert">No pudimos cargar las horas libres.</p>
+                  <button mat-stroked-button (click)="store.availability.reload()">
+                    Reintentar
+                  </button>
+                } @else if (store.availability.isLoading()) {
+                  <mat-spinner diameter="32" />
+                } @else {
+                  @for (group of timeGroups(); track group.label) {
+                    <h3 class="time-group">{{ group.label }}</h3>
+                    <div class="time-grid">
+                      @for (start of group.times; track start) {
+                        <button
+                          class="time"
+                          [class.selected]="start === store.start()"
+                          (click)="chooseStart(start)"
+                        >
+                          {{ start | date: 'h:mm a' : offsetOf(start) }}
+                        </button>
+                      }
+                    </div>
+                  } @empty {
+                    <p class="hint">
+                      <mat-icon>event_busy</mat-icon> No hay turnos libres ese día. Prueba con otro.
+                    </p>
+                  }
+                }
+              </section>
+            </div>
+            <div class="step-actions">
+              <button mat-button matStepperPrevious><mat-icon>arrow_back</mat-icon> Atrás</button>
+            </div>
+          </mat-step>
+
+          <mat-step label="Tus datos" [stepControl]="customerForm">
+            <h2 class="step-title">Tus datos</h2>
+            <form [formGroup]="customerForm" (ngSubmit)="book()" class="customer-form">
+              <mat-form-field appearance="outline">
+                <mat-label>Nombre</mat-label>
+                <input matInput formControlName="name" autocomplete="name" />
+                <mat-error>Escribe tu nombre.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Correo</mat-label>
+                <input matInput type="email" formControlName="email" autocomplete="email" />
+                <mat-hint>Aquí te llega la confirmación.</mat-hint>
+                <mat-error>Escribe un correo válido.</mat-error>
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Teléfono</mat-label>
+                <input matInput type="tel" formControlName="phone" autocomplete="tel" />
+                <mat-error>Escribe tu teléfono.</mat-error>
+              </mat-form-field>
+
+              <div class="step-actions">
+                <button mat-button type="button" matStepperPrevious>
+                  <mat-icon>arrow_back</mat-icon> Atrás
+                </button>
+                <button
+                  mat-flat-button
+                  type="submit"
+                  class="submit"
+                  [disabled]="store.submitting()"
+                >
+                  {{ store.submitting() ? 'Reservando…' : 'Confirmar reserva' }}
+                </button>
+              </div>
+            </form>
+          </mat-step>
+        </mat-stepper>
+      </section>
+
+      <aside class="summary surface-card" aria-label="Tu reserva">
+        <h2 class="display summary-title">Tu reserva</h2>
+        <dl class="summary-list">
+          <dt>Servicio</dt>
+          <dd [class.empty]="!store.service()">{{ store.service()?.name ?? 'Sin elegir' }}</dd>
+          <dt>Te atiende</dt>
+          <dd [class.empty]="!store.employee()">{{ store.employee()?.name ?? 'Sin elegir' }}</dd>
+          <dt>Día</dt>
+          <dd class="capitalize" [class.empty]="!selectedDate()">
+            {{ selectedDate() ? (selectedDate() | date: "EEEE d 'de' MMMM") : 'Sin elegir' }}
+          </dd>
+          <dt>Hora</dt>
+          @if (store.start(); as start) {
+            <dd>{{ start | date: 'h:mm a' : offsetOf(start) }}</dd>
+          } @else {
+            <dd class="empty">Sin elegir</dd>
+          }
+        </dl>
+        @if (store.service(); as service) {
+          <div class="total">
+            <span>Total</span>
+            <strong>{{ service.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
           </div>
-        </form>
-      </mat-step>
-    </mat-stepper>
+        }
+        <p class="note">
+          <mat-icon>info</mat-icon>
+          Puedes cancelar hasta 2 horas antes con el link que te llega al correo.
+        </p>
+      </aside>
+    </div>
   }
 </main>

@@ -1,6 +1,12 @@
-<mat-toolbar>
-  <a routerLink="/" class="brand">Agenda</a>
+<mat-toolbar class="toolbar">
+  <a routerLink="/" class="brand">
+    <span class="brand-mark"><mat-icon>content_cut</mat-icon></span>
+    <span class="display brand-name">{{ business.name() || 'Agenda' }}</span>
+  </a>
   <span class="spacer"></span>
-  <a mat-button routerLink="/panel">Panel del negocio</a>
+  <a mat-button routerLink="/panel" class="panel-link">
+    <mat-icon>calendar_month</mat-icon>
+    Panel del negocio
+  </a>
 </mat-toolbar>
 <router-outlet />

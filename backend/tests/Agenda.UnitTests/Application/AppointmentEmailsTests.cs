@@ -10,7 +10,8 @@ public class AppointmentEmailsTests
 {
     private static readonly AppointmentEmails Emails = new(
         new BusinessCalendar(TimeZoneInfo.FindSystemTimeZoneById("America/Bogota")),
-        new PublicLinks("http://localhost:4200/"));
+        new PublicLinks("http://localhost:4200/"),
+        new BusinessProfile("Barbería La Navaja"));
 
     private static Appointment BookAt(DateTime startUtc)
     {
@@ -31,5 +32,6 @@ public class AppointmentEmailsTests
         Assert.Equal("ana@correo.com", email.To);
         Assert.Equal("Tu cita quedó reservada: Corte, jueves 10 de diciembre a las 9:00 a. m.", email.Subject);
         Assert.Contains($"http://localhost:4200/cancelar?cita={appointment.Id}&codigo=codigo-123", email.Body);
+        Assert.EndsWith("Barbería La Navaja", email.Body);
     }
 }

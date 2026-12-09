@@ -54,7 +54,7 @@ public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private Task<HttpResponseMessage> GetDayAsync(string? token)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/panel/appointments?date={Day:yyyy-MM-dd}");
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/panel/agenda?date={Day:yyyy-MM-dd}");
         if (token is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return _client.SendAsync(request);
@@ -142,16 +142,24 @@ public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Panel_WithToken_ReturnsTheDayAppointmentsWithCustomerContact()
+    public async Task Panel_WithToken_ReturnsTheDayWithEmployeeHoursAndAppointments()
     {
         var service = Service.Create("Corte", TimeSpan.FromMinutes(30), 25_000m);
         var employee = Employee.Create("Laura");
         employee.AssignService(service.Id);
         foreach (var day in Enum.GetValues<DayOfWeek>())
+        {
             employee.SetWorkingHours(day, new TimeOnly(9, 0), new TimeOnly(12, 0));
+            employee.AddBreak(day, new TimeOnly(10, 30), new TimeOnly(10, 45));
+        }
+
+        var onDayOff = Employee.Create("Pedro");
+        foreach (var day in Enum.GetValues<DayOfWeek>())
+            onDayOff.SetWorkingHours(day, new TimeOnly(9, 0), new TimeOnly(12, 0));
+        onDayOff.AddDayOff(Day);
         await using (var db = factory.CreateDbContext())
         {
-            db.AddRange(service, employee);
+            db.AddRange(service, employee, onDayOff);
             await db.SaveChangesAsync();
         }
 
@@ -163,12 +171,56 @@ public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var response = await GetDayAsync(await LoginAndGetTokenAsync());
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var agenda = await response.Content.ReadFromJsonAsync<List<PanelAppointmentDto>>();
-        var appointment = Assert.Single(agenda!, a => a.Id == booked!.Id);
+        var agenda = await response.Content.ReadFromJsonAsync<PanelDayDto>();
+        Assert.Equal(Day, agenda!.Date);
+
+        // Cada empleado trae su horario de ese día, ya sin el descanso; quien tiene el día libre, sin horario.
+        var laura = Assert.Single(agenda.Employees, e => e.Id == employee.Id);
+        Assert.Equal(
+            [new TimeRangeDto(new TimeOnly(9, 0), new TimeOnly(10, 30)), new TimeRangeDto(new TimeOnly(10, 45), new TimeOnly(12, 0))],
+            laura.WorkingIntervals);
+        Assert.Empty(Assert.Single(agenda.Employees, e => e.Id == onDayOff.Id).WorkingIntervals);
+
+        var appointment = Assert.Single(agenda.Appointments, a => a.Id == booked!.Id);
         Assert.Equal(start, appointment.Start);
         Assert.Equal("Corte", appointment.ServiceName);
         Assert.Equal("Laura", appointment.EmployeeName);
         Assert.Equal("ana@correo.com", appointment.CustomerEmail);
         Assert.Equal("Confirmed", appointment.Status);
+    }
+
+    [Fact]
+    public async Task Panel_KeepsAColumnForADeactivatedEmployeeWithAppointmentsThatDay()
+    {
+        var service = Service.Create("Barba", TimeSpan.FromMinutes(15), 15_000m);
+        var employee = Employee.Create("Marta");
+        employee.AssignService(service.Id);
+        foreach (var day in Enum.GetValues<DayOfWeek>())
+            employee.SetWorkingHours(day, new TimeOnly(9, 0), new TimeOnly(12, 0));
+        await using (var db = factory.CreateDbContext())
+        {
+            db.AddRange(service, employee);
+            await db.SaveChangesAsync();
+        }
+
+        var start = new DateTimeOffset(Day.ToDateTime(new TimeOnly(11, 0)), BogotaOffset);
+        var booking = await _client.PostAsJsonAsync("/api/appointments",
+            new BookAppointmentCommand(service.Id, employee.Id, start, "Luis", "luis@correo.com", "3001234567"));
+        var booked = await booking.Content.ReadFromJsonAsync<AppointmentDto>();
+
+        // Nada se borra: el empleado se desactiva, pero la cita que ya tenía sigue ahí.
+        await using (var db = factory.CreateDbContext())
+        {
+            var stored = await db.Employees.FindAsync(employee.Id);
+            stored!.Deactivate();
+            await db.SaveChangesAsync();
+        }
+
+        var response = await GetDayAsync(await LoginAndGetTokenAsync());
+
+        var agenda = await response.Content.ReadFromJsonAsync<PanelDayDto>();
+        var marta = Assert.Single(agenda!.Employees, e => e.Id == employee.Id);
+        Assert.Empty(marta.WorkingIntervals);
+        Assert.Equal("Marta", Assert.Single(agenda.Appointments, a => a.Id == booked!.Id).EmployeeName);
     }
 }

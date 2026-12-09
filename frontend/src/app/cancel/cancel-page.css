@@ -1,14 +1,34 @@
 .page {
   max-width: 520px;
-  margin: 48px auto;
+  margin: 56px auto;
   padding: 0 16px;
 }
 
+mat-card {
+  padding: 12px 8px 8px;
+  border-color: var(--app-border);
+  border-radius: 20px;
+  --mat-card-outlined-container-color: var(--mat-sys-surface-container-lowest);
+  --mat-card-title-text-font: 'DM Serif Display', Georgia, serif;
+  --mat-card-title-text-size: 26px;
+  --mat-card-title-text-weight: 400;
+  --mat-card-title-text-line-height: 1.2;
+}
+
 .icon {
-  color: var(--mat-sys-primary);
-  font-size: 40px;
-  width: 40px;
-  height: 40px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 26px;
+  color: #fff;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+}
+
+.icon.error {
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
 }
 
 .error {
@@ -24,7 +44,11 @@
 .summary {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 8px 16px;
+  gap: 10px 16px;
+  margin: 16px 0 4px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--mat-sys-surface-container-low);
 }
 
 .summary dt {
@@ -33,10 +57,16 @@
 
 .summary dd {
   margin: 0;
+  font-weight: 500;
 }
 
 .summary dd::first-letter {
   text-transform: uppercase;
+}
+
+mat-card-actions {
+  gap: 8px;
+  padding: 8px 16px 16px;
 }
 
 .danger {
