@@ -1,0 +1,108 @@
+# Integración continua (D-19): en cada PR hacia main y en cada push a main se compila todo y se corren todas las
+# pruebas. Los tres trabajos van en paralelo. No se despliega ni se publican imágenes (D-06).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Si llega otro push a la misma rama, se cancela la corrida anterior: solo importa la última.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Caché de paquetes NuGet
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+
+      # Incluye las pruebas de integración: Testcontainers levanta un SQL Server real con el Docker que trae la
+      # máquina de GitHub, así que también corre la prueba de las 10 reservas simultáneas.
+      - name: Pruebas (unitarias, de arquitectura y de integración)
+        run: dotnet test --no-build -c Release --logger trx --results-directory TestResults
+
+      - name: Guardar los resultados si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/TestResults
+
+  frontend:
+    name: Frontend (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - name: Compilación de producción (falla si se pasa el presupuesto de tamaño)
+        run: npx ng build
+      - name: Pruebas (Vitest)
+        run: npx ng test --watch=false
+
+  docker:
+    name: Imágenes de Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # Con valores de mentira: solo se revisa que el compose sea válido; aquí no se levanta nada.
+      - name: El docker-compose.yml es válido
+        run: docker compose config -q
+        env:
+          SQL_PASSWORD: solo-para-validar
+          JWT_SIGNING_KEY: solo-para-validar
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Imagen de la API
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Imagen del frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: frontend
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
