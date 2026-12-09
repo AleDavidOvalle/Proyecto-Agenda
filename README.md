@@ -11,7 +11,7 @@ Proyecto en construcción, semana 4 de 4.
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
 - ✅ **Dominio:** servicios, empleados (horario semanal, descansos, días libres), citas con sus estados y el
-  cálculo de turnos libres, con 77 pruebas unitarias (`tests/Agenda.UnitTests`).
+  cálculo de turnos libres, con 82 pruebas unitarias (`tests/Agenda.UnitTests`).
 - ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
   base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
   real (Testcontainers): solo una se guarda.
@@ -31,7 +31,9 @@ Proyecto en construcción, semana 4 de 4.
 - ✅ **Correos y link para cancelar:** la confirmación sale por una bandeja de salida guardada en la misma transacción
   que la cita (D-14), con un link para cancelar cuyo código solo se guarda como hash (D-15). El cliente cancela hasta
   2 horas antes y el turno vuelve a quedar libre.
-- ⏳ **Siguiente:** recordatorio 24 horas antes, Docker, GitHub Actions y capturas.
+- ✅ **Recordatorio 24 horas antes:** un proceso en segundo plano lo encola una sola vez, con su propio link para
+  cancelar; el de la confirmación sigue sirviendo (D-16).
+- ⏳ **Siguiente:** Docker, GitHub Actions y capturas.
 
 Lo más interesante para revisar:
 

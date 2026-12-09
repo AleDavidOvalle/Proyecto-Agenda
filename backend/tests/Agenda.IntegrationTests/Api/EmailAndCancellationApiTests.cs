@@ -160,7 +160,7 @@ public partial class EmailAndCancellationApiTests(ApiFactory factory) : IClassFi
         start = new DateTime(start.Year, start.Month, start.Day, start.Hour, start.Minute / 15 * 15, 0, DateTimeKind.Utc);
         var appointment = Appointment.Book(employee, service, start,
             new Customer("Ana", "ana@correo.com", "300"), nowUtc: start.AddHours(-3));
-        var code = appointment.IssueCancellationCode();
+        var code = appointment.IssueCancellationCode(DateTime.UtcNow);
         await using (var db = factory.CreateDbContext())
         {
             db.Add(appointment);

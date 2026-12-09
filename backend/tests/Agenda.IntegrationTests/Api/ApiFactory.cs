@@ -30,8 +30,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Agenda", _container.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
 
-        // El proceso que envía correos no corre solo: las pruebas lo llaman cuando quieren, con un envío falso.
-        builder.UseSetting("Email:OutboxWorkerEnabled", "false");
+        // Los procesos en segundo plano no corren solos: las pruebas los llaman cuando quieren, con un envío falso.
+        builder.UseSetting("Jobs:Enabled", "false");
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 

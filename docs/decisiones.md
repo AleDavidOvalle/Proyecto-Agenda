@@ -119,3 +119,20 @@ citas existen.
 La página del link primero muestra la cita y pide confirmar, y la cancelación es un POST aparte: los programas de
 correo abren los links para revisarlos, y si un GET cancelara, la cita se cancelaría sin que nadie lo pida. La regla de
 las 2 horas y la liberación de los bloques (D-07) siguen en la entidad, y el panel se entera por SignalR (D-13).
+
+## D-16 · El recordatorio trae su propio link para cancelar, y los dos links sirven
+El recordatorio sale 24 horas antes de la cita y, como dice el alcance, trae el link para cancelar. Por la D-15 solo se
+guarda el hash del código, así que el código de la confirmación ya no se puede recuperar. Por eso cada correo con link
+recibe su propio código, y los hashes se guardan en la tabla `AppointmentCancellationCodes`: los dos links funcionan y
+la D-15 se mantiene igual de segura. Se descartaron: rotar el código (el link de la confirmación dejaría de funcionar
+sin aviso) y firmar el link con HMAC (si la clave se filtra, sirve para todas las citas, y no se puede invalidar un
+link suelto). La migración pasa a la tabla nueva los hashes que ya existían; una prueba lo comprueba.
+
+Al reservar se calcula `ReminderDueUtc` = inicio − 24 horas. Si se reserva con menos de 24 horas de anticipación no
+hay recordatorio, porque la confirmación acaba de llegar. Cada 5 minutos un `BackgroundService` busca las citas
+confirmadas a las que ya les toca, las marca con `ReminderQueuedUtc` y pone el correo en la bandeja de salida (D-14),
+en la misma transacción: el recordatorio no se repite ni se pierde. Las citas canceladas no reciben recordatorio.
+
+Queda una carrera muy improbable: si el cliente cancela en el mismo instante en que se encola su recordatorio, los dos
+cambios se guardan y le llega el recordatorio de una cita cancelada. Se evitaría con un control de concurrencia
+optimista (una columna `rowversion` en las citas); se deja como mejora futura.
