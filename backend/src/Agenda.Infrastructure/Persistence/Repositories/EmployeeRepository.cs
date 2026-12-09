@@ -15,4 +15,7 @@ internal sealed class EmployeeRepository(AgendaDbContext db) : IEmployeeReposito
             .Where(e => e.IsActive && e.ServiceIds.Contains(serviceId))
             .OrderBy(e => e.Name)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Employee>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        await db.Employees.Where(e => ids.Contains(e.Id)).ToListAsync(cancellationToken);
 }

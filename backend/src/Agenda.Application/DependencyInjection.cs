@@ -1,7 +1,9 @@
+using Agenda.Application.Auth;
 using Agenda.Application.Availability;
 using Agenda.Application.Booking;
 using Agenda.Application.Catalog;
 using Agenda.Application.Common;
+using Agenda.Application.Panel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Agenda.Application;
@@ -15,6 +17,8 @@ public static class DependencyInjection
         services.AddScoped<CatalogQueries>();
         services.AddScoped<AvailabilityQueries>();
         services.AddScoped<BookingService>();
+        services.AddScoped<AuthService>();
+        services.AddScoped<PanelQueries>();
         return services;
     }
 }

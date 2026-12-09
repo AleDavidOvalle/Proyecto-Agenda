@@ -7,4 +7,7 @@ public interface IEmployeeRepository
     Task<Employee?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Employee>> GetActiveOfferingAsync(Guid serviceId, CancellationToken cancellationToken);
+
+    /// <summary>Los empleados con esos ids, activos o no.</summary>
+    Task<IReadOnlyList<Employee>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
 }
