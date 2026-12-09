@@ -43,3 +43,16 @@ formato de error. Un error inesperado responde 500 sin mostrar detalles internos
 Cuando el cliente no elige empleado, la cita se asigna al primer empleado que
 preste el servicio y tenga ese turno libre, por orden alfabético. Es simple y predecible; una mejora futura es
 repartir las citas entre los empleados.
+
+## D-10 · Login del panel con una tabla propia y un JWT de 8 horas
+Las personas del negocio que entran al panel se guardan en una tabla propia, `StaffUsers` (correo, nombre, hash de la
+contraseña y si está activo), en vez de usar ASP.NET Core Identity. Identity crea unas siete tablas (roles, claims,
+logins externos, tokens) para un negocio con uno o dos usuarios (D-04), y deja escondidos los pasos que el proyecto
+quiere mostrar: verificar el hash, armar los claims y firmar el token. Del paquete de Identity solo se usa
+`PasswordHasher` (PBKDF2 con sal aleatoria), porque el hash de contraseñas no se programa a mano.
+
+El login devuelve un JWT firmado con HMAC-SHA256 que dura 8 horas, una jornada de trabajo. No hay refresh token: al
+vencer, se vuelve a iniciar sesión. Si el correo no existe, la contraseña está mal o el usuario está desactivado, la
+respuesta es la misma (401, "Correo o contraseña incorrectos."), para que el login no sirva para averiguar qué correos
+tienen cuenta. No hay registro público: en desarrollo el usuario se crea con los datos de ejemplo. Mejoras futuras:
+refresh token, roles (dueño y empleado) y limitar los intentos de login.
