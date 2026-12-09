@@ -36,7 +36,9 @@ Proyecto en construcción, semana 4 de 4.
 - ✅ **Diseño (D-18):** "Barbería La Navaja", con un tema propio de Material (azul tinta y cobre). El panel muestra el
   día como una agenda de verdad: una columna por empleado, su horario y sus descansos, cada cita del alto de su
   duración y la hora actual marcada. La reserva va en dos columnas, con el resumen siempre a la vista.
-- ⏳ **Siguiente:** Docker, GitHub Actions y capturas.
+- ✅ **Docker (D-17):** `docker compose up` levanta SQL Server, la API, el frontend con nginx y Mailpit, con los
+  secretos en un `.env` que no se sube.
+- ⏳ **Siguiente:** GitHub Actions y capturas.
 
 Lo más interesante para revisar:
 
@@ -73,6 +75,7 @@ backend/
     Agenda.UnitTests/         Reglas de dominio y casos de uso
     Agenda.IntegrationTests/  API completa contra SQL Server real
 frontend/                   Angular: página pública de reservas + panel del negocio
+docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
 ## Alcance (MVP)
@@ -109,6 +112,27 @@ frontend/                   Angular: página pública de reservas + panel del ne
 | 4 | Correos y recordatorios (BackgroundService), Docker, GitHub Actions, README final con capturas (sin despliegue, D-06). |
 
 ## Puesta en marcha
+
+### Con Docker (lo más rápido)
+
+Solo necesitas Docker. Levanta SQL Server, la API, el frontend (nginx) y Mailpit:
+
+```bash
+cp .env.example .env    # y cambia las dos claves
+docker compose up --build
+```
+
+| Qué | Dónde |
+| --- | --- |
+| Página de reservas | http://localhost:8080 |
+| Panel del negocio | http://localhost:8080/panel (`admin@barberia.com` / `Agenda2026!`) |
+| Correos que envía la API (Mailpit) | http://localhost:8025 |
+| Swagger | http://localhost:8080/swagger |
+
+Es un entorno de demostración, no de producción (D-17): la API corre en modo Development, así que al arrancar aplica
+las migraciones y crea la barbería de ejemplo. Los datos quedan en un volumen; `docker compose down -v` los borra.
+
+### Sin Docker, para programar
 
 Necesitas el SDK de .NET 10, SQL Server y Docker (para las pruebas de integración y para Mailpit).
 
