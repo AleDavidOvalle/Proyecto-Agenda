@@ -25,7 +25,10 @@ Proyecto en construcción, semana 3 de 4.
   avisa y le muestra las horas que siguen libres.
 - ✅ **Panel del negocio (Angular):** login y agenda del día con los datos de contacto de cada cliente. El token va en
   `sessionStorage` y solo se envía a la API del panel (D-12); si vence, el panel vuelve al login.
-- ⏳ **Siguiente:** SignalR, para que la agenda se actualice sola cuando entra una cita.
+- ✅ **Agenda en tiempo real (SignalR):** cuando un cliente reserva, el panel abierto en ese día se actualiza solo
+  (D-13). El hub exige el mismo JWT del panel; una prueba de integración conecta un cliente de SignalR, reserva y
+  espera el aviso.
+- ⏳ **Siguiente (semana 4):** correos y recordatorios, Docker, GitHub Actions y capturas.
 
 Lo más interesante para revisar:
 
@@ -121,6 +124,7 @@ botón **Authorize**. La cadena de conexión está en
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
 | `GET /api/panel/appointments?date=2026-12-07` | 🔒 La agenda del día con los datos de contacto de cada cliente |
+| `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Para la página de reservas, con la API corriendo:
 
@@ -130,7 +134,7 @@ npm install
 npm start   # http://localhost:4200
 ```
 
-El servidor de Angular pasa las peticiones de `/api` a la API (`proxy.conf.json`), así que la API no necesita CORS (D-11).
+El servidor de Angular pasa las peticiones de `/api` y `/hubs` a la API (`proxy.conf.json`), así que la API no necesita CORS (D-11).
 El panel está en `http://localhost:4200/panel` (usuario `admin@barberia.com`, contraseña `Agenda2026!`).
 
 La clave con la que se firman los tokens está en `appsettings.Development.json` y sirve solo para desarrollo. Fuera de
