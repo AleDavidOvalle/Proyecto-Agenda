@@ -23,7 +23,9 @@ Proyecto en construcción, semana 3 de 4.
 - ✅ **Página pública de reservas (Angular):** servicio → quién atiende (o "cualquiera") → día y hora → datos →
   confirmación, con Angular Material. Si otra persona toma el turno mientras el cliente llena sus datos, la página lo
   avisa y le muestra las horas que siguen libres.
-- ⏳ **Siguiente:** el panel del negocio en Angular (login y agenda del día) y SignalR.
+- ✅ **Panel del negocio (Angular):** login y agenda del día con los datos de contacto de cada cliente. El token va en
+  `sessionStorage` y solo se envía a la API del panel (D-12); si vence, el panel vuelve al login.
+- ⏳ **Siguiente:** SignalR, para que la agenda se actualice sola cuando entra una cita.
 
 Lo más interesante para revisar:
 
@@ -129,6 +131,7 @@ npm start   # http://localhost:4200
 ```
 
 El servidor de Angular pasa las peticiones de `/api` a la API (`proxy.conf.json`), así que la API no necesita CORS (D-11).
+El panel está en `http://localhost:4200/panel` (usuario `admin@barberia.com`, contraseña `Agenda2026!`).
 
 La clave con la que se firman los tokens está en `appsettings.Development.json` y sirve solo para desarrollo. Fuera de
 desarrollo se pasa por variable de entorno (`Jwt__SigningKey`) y la API no arranca si falta o es muy corta.
