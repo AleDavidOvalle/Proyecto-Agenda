@@ -18,3 +18,10 @@ export function fromIsoDate(isoDate: string): Date {
   const [year, month, day] = isoDate.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
+
+/** El día que está `days` días antes o después de "2026-12-10". */
+export function addDays(isoDate: string, days: number): string {
+  const date = fromIsoDate(isoDate);
+  date.setDate(date.getDate() + days);
+  return toIsoDate(date);
+}

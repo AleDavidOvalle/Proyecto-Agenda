@@ -66,3 +66,17 @@ El navegador siempre llama a `/api` en el mismo origen de la página. En desarro
 peticiones a la API con un proxy (`frontend/proxy.conf.json`), y en docker-compose lo hará nginx. Como para el
 navegador todo viene del mismo sitio, la API no necesita abrir CORS: una configuración menos que mantener y menos
 superficie de ataque.
+
+## D-12 · El token del panel se guarda en sessionStorage
+Después del login, el navegador guarda el token en `sessionStorage`. La sesión sigue si se recarga la página, pero se
+cierra al cerrar la pestaña, algo útil en el computador de la recepción, que usa más de una persona. Se descartaron:
+guardarlo solo en memoria (cada recarga obligaría a volver a entrar) y `localStorage` (la sesión quedaría abierta hasta
+8 horas aunque se cierre el navegador).
+
+Como `localStorage`, `sessionStorage` lo puede leer cualquier script de la página, así que un ataque XSS podría robar el
+token. Lo reduce que Angular escapa todo lo que muestra en las plantillas. La opción más segura es una cookie HttpOnly,
+que JavaScript no puede leer, pero exige cambiar la autenticación de la API (D-10); queda como mejora futura.
+
+El token solo se envía a `/api/panel/...`; la página pública no lo manda aunque haya sesión. Si la API responde 401
+(el token venció), el panel cierra la sesión y vuelve al login. El guard de las rutas solo evita mostrar una pantalla
+vacía: quien protege los datos es la API.

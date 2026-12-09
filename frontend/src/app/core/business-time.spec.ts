@@ -1,4 +1,4 @@
-import { fromIsoDate, offsetOf, toIsoDate } from './business-time';
+import { addDays, fromIsoDate, offsetOf, toIsoDate } from './business-time';
 
 describe('business-time', () => {
   it('toma el desfase de la hora que manda la API', () => {
@@ -16,5 +16,12 @@ describe('business-time', () => {
   it('no corre el día al leer una fecha de la API', () => {
     // new Date('2026-12-01') sería medianoche UTC, que en Bogotá todavía es el 30 de noviembre.
     expect(fromIsoDate('2026-12-01').getDate()).toBe(1);
+  });
+});
+
+describe('addDays', () => {
+  it('pasa de mes y de año', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2026-12-01', -1)).toBe('2026-11-30');
   });
 });

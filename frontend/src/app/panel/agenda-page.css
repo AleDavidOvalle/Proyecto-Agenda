@@ -1,0 +1,80 @@
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.title {
+  font: var(--mat-sys-headline-small);
+  margin: 0;
+  flex: 1;
+}
+
+.user {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.day-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.date-field {
+  width: 180px;
+}
+
+.day-title {
+  font: var(--mat-sys-title-medium);
+  margin: 16px 0 4px;
+}
+
+.day-title::first-letter {
+  text-transform: uppercase;
+}
+
+.count,
+.contact {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.contact {
+  font: var(--mat-sys-body-small);
+}
+
+.error {
+  color: var(--mat-sys-error);
+}
+
+.cancelled td {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.cancelled td:last-child {
+  text-decoration: none;
+}
+
+.status {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font: var(--mat-sys-label-medium);
+  background: var(--mat-sys-surface-container-high);
+}
+
+.status[data-status='Confirmed'] {
+  background: var(--mat-sys-primary-container);
+  color: var(--mat-sys-on-primary-container);
+}
+
+.status[data-status='NoShow'] {
+  background: var(--mat-sys-error-container);
+  color: var(--mat-sys-on-error-container);
+}
