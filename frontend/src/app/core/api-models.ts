@@ -44,3 +44,18 @@ export interface ProblemDetails {
   status?: number;
   title?: string;
 }
+
+/** Una cita como la ve el negocio en el panel, con los datos de contacto del cliente. */
+export interface PanelAppointment {
+  id: string;
+  start: string;
+  end: string;
+  status: string;
+  serviceId: string;
+  serviceName: string;
+  employeeId: string;
+  employeeName: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+}
