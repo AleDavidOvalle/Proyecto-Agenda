@@ -11,14 +11,16 @@ Proyecto en construcción, semana 2 de 4.
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
 - ✅ **Dominio:** servicios, empleados (horario semanal, descansos, días libres), citas con sus estados y el
-  cálculo de turnos libres, con 60 pruebas unitarias (`tests/Agenda.UnitTests`).
+  cálculo de turnos libres, con 72 pruebas unitarias (`tests/Agenda.UnitTests`).
 - ✅ **Persistencia:** EF Core + SQL Server con migraciones. La doble reserva la impide un índice único en la
   base de datos, y una prueba de integración lanza 10 reservas simultáneas del mismo turno contra un SQL Server
   real (Testcontainers): solo una se guarda.
 - ✅ **API de reservas:** servicios, turnos libres (con un empleado o "cualquiera") y reservar, con Swagger.
   Los errores de negocio responden 400/404/409 en formato ProblemDetails. Una prueba lanza 10 reservas HTTP
   simultáneas del mismo turno: 1 recibe 201 y 9 reciben 409.
-- ⏳ **Siguiente:** la autenticación del panel del negocio (JWT) y el frontend.
+- ✅ **Login del panel:** JWT de 8 horas, contraseñas con hash PBKDF2 y una tabla propia de usuarios (D-10). Las
+  pruebas cubren token ausente, firmado con otra clave y vencido: los tres reciben 401.
+- ⏳ **Siguiente:** el frontend (semana 3).
 
 Lo más interesante para revisar:
 
@@ -100,7 +102,9 @@ dotnet run --project src/Agenda.Api
 ```
 
 Se abre Swagger en `http://localhost:5130/swagger`. En desarrollo, la API aplica las migraciones y crea una
-barbería de ejemplo (3 servicios y 2 empleados). La cadena de conexión está en
+barbería de ejemplo (3 servicios y 2 empleados) y un usuario del panel: `admin@barberia.com` / `Agenda2026!`.
+Para probar el panel en Swagger, inicia sesión con `POST /api/auth/login`, copia el `accessToken` y pégalo en el
+botón **Authorize**. La cadena de conexión está en
 `src/Agenda.Api/appsettings.Development.json`: por defecto usa el SQL Server local con autenticación de Windows.
 
 | Endpoint | Qué hace |
@@ -109,3 +113,8 @@ barbería de ejemplo (3 servicios y 2 empleados). La cadena de conexión está e
 | `GET /api/services/{id}/employees` | Empleados que prestan el servicio |
 | `GET /api/availability?serviceId=…&date=2026-12-07` | Turnos libres del día (`employeeId` opcional) |
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
+| `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
+| `GET /api/panel/appointments?date=2026-12-07` | 🔒 La agenda del día con los datos de contacto de cada cliente |
+
+La clave con la que se firman los tokens está en `appsettings.Development.json` y sirve solo para desarrollo. Fuera de
+desarrollo se pasa por variable de entorno (`Jwt__SigningKey`) y la API no arranca si falta o es muy corta.

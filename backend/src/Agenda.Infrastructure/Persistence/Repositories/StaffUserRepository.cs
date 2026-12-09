@@ -1,0 +1,11 @@
+using Agenda.Application.Abstractions;
+using Agenda.Domain.Staff;
+using Microsoft.EntityFrameworkCore;
+
+namespace Agenda.Infrastructure.Persistence.Repositories;
+
+internal sealed class StaffUserRepository(AgendaDbContext db) : IStaffUserRepository
+{
+    public Task<StaffUser?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
+        db.StaffUsers.FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
+}
