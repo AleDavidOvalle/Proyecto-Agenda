@@ -13,6 +13,7 @@ import { PanelAppointment } from '../core/api-models';
 import { statusLabel } from '../core/appointment-status';
 import { AuthSession } from '../core/auth/auth-session';
 import { addDays, fromIsoDate, offsetOf, toIsoDate } from '../core/business-time';
+import { AgendaLive } from '../core/realtime/agenda-live';
 
 @Component({
   selector: 'app-agenda-page',
@@ -26,11 +27,13 @@ import { addDays, fromIsoDate, offsetOf, toIsoDate } from '../core/business-time
     MatProgressSpinnerModule,
     MatTableModule,
   ],
+  providers: [AgendaLive],
   templateUrl: './agenda-page.html',
   styleUrl: './agenda-page.css',
 })
 export class AgendaPage {
   protected readonly session = inject(AuthSession);
+  protected readonly live = inject(AgendaLive);
   private readonly router = inject(Router);
 
   protected readonly today = toIsoDate(new Date());
@@ -52,6 +55,16 @@ export class AgendaPage {
   protected readonly columns = ['time', 'customer', 'service', 'employee', 'status'];
   protected readonly offsetOf = offsetOf;
   protected readonly statusLabel = statusLabel;
+
+  constructor() {
+    this.live.connect({
+      // Solo se vuelve a pedir la agenda si el aviso es del día que se está mirando.
+      agendaChanged: (date) => {
+        if (date === this.date()) this.appointments.reload();
+      },
+      reconnected: () => this.appointments.reload(),
+    });
+  }
 
   protected moveDays(days: number): void {
     this.date.update((date) => addDays(date, days));

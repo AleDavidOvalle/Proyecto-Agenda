@@ -1,3 +1,7 @@
+using System.Net.Http.Json;
+using Agenda.Application.Abstractions;
+using Agenda.Application.Auth;
+using Agenda.Domain.Staff;
 using Agenda.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +24,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing"); // Sin datos de ejemplo: cada prueba crea los suyos.
         builder.UseSetting("ConnectionStrings:Agenda", _container.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
+    }
+
+    /// <summary>Crea un usuario del panel con un correo único, inicia sesión con él y devuelve el token.</summary>
+    public async Task<string> LoginAsNewPanelUserAsync()
+    {
+        const string password = "Secreta123!";
+        var hasher = Services.GetRequiredService<IPasswordHasher>();
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", "Ana", hasher.Hash(password));
+        await using (var db = CreateDbContext())
+        {
+            db.Add(user);
+            await db.SaveChangesAsync();
+        }
+
+        var response = await CreateClient().PostAsJsonAsync("/api/auth/login", new LoginCommand(user.Email, password));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<LoginResultDto>())!.AccessToken;
     }
 
     public AgendaDbContext CreateDbContext() =>
