@@ -50,8 +50,7 @@ public sealed class Appointment : Entity
     {
         if (startUtc.Kind != DateTimeKind.Utc)
             throw new ArgumentException("The start must be in UTC.", nameof(startUtc));
-        if (!service.IsActive)
-            throw new DomainException("Este servicio ya no está disponible.");
+        service.EnsureBookable();
         if (!employee.IsActive || !employee.OffersService(service.Id))
             throw new DomainException("El empleado no presta este servicio.");
         if (!SlotGrid.IsAligned(startUtc))

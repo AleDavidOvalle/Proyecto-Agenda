@@ -1,0 +1,74 @@
+<main class="page">
+  <header class="header">
+    <div>
+      <p class="eyebrow">Configuración</p>
+      <h1 class="display title">Servicios</h1>
+      <p class="lead">
+        Lo que los clientes pueden reservar. Un servicio desactivado deja de aparecer en la página,
+        pero sus citas siguen igual.
+      </p>
+    </div>
+    <button mat-flat-button (click)="create()" [disabled]="busyId() !== null">
+      <mat-icon>add</mat-icon> Nuevo servicio
+    </button>
+  </header>
+
+  @if (error(); as message) {
+    <p class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
+  }
+
+  @if (services.error()) {
+    <div class="message surface-card" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No pudimos cargar los servicios.</p>
+      <button mat-stroked-button (click)="services.reload()">Reintentar</button>
+    </div>
+  } @else if (!services.hasValue()) {
+    <mat-spinner diameter="40" class="spinner" />
+  } @else {
+    <section class="list surface-card" aria-label="Servicios">
+      <div class="row head" aria-hidden="true">
+        <span>Servicio</span>
+        <span>Duración</span>
+        <span class="right">Precio</span>
+        <span>En la página</span>
+        <span></span>
+      </div>
+      @for (service of services.value(); track service.id) {
+        <div class="row" [class.inactive]="!service.isActive">
+          <span class="name">
+            <span class="icon"><mat-icon>content_cut</mat-icon></span>
+            {{ service.name }}
+          </span>
+          <span class="muted">{{ durationLabel(service.durationMinutes) }}</span>
+          <span class="right price">{{
+            service.price | currency: 'COP' : 'symbol-narrow' : '1.0-0'
+          }}</span>
+          <mat-slide-toggle
+            [checked]="service.isActive"
+            [disabled]="busyId() !== null"
+            (change)="setActive(service, $event.checked)"
+            [attr.aria-label]="(service.isActive ? 'Desactivar ' : 'Activar ') + service.name"
+          >
+            {{ service.isActive ? 'Activo' : 'Inactivo' }}
+          </mat-slide-toggle>
+          <button
+            mat-icon-button
+            class="edit"
+            (click)="edit(service)"
+            [disabled]="busyId() !== null"
+            [attr.aria-label]="'Editar ' + service.name"
+            matTooltip="Editar"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+        </div>
+      } @empty {
+        <p class="empty">Todavía no hay servicios. Crea el primero con "Nuevo servicio".</p>
+      }
+    </section>
+    <p class="footnote">
+      {{ activeCount() }} de {{ services.value().length }} servicios se ofrecen en la página.
+    </p>
+  }
+</main>

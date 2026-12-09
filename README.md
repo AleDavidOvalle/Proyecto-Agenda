@@ -27,6 +27,8 @@ base real.
 - La agenda se actualiza sola cuando un cliente reserva o cancela (SignalR).
 - Marca una cita como atendida o como "no asistió", o la cancela. Si la cancela, el turno se libera y al cliente le
   llega un correo.
+- Administra sus servicios: crea, edita (nombre, duración, precio) y activa o desactiva. Un servicio desactivado deja
+  de aparecer en la página y ya no se puede reservar; las citas que tenía siguen igual.
 
 | Reserva | Confirmación |
 | --- | --- |
@@ -166,6 +168,10 @@ cd frontend && npm test       # 51 pruebas
 | `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/no-show` | 🔒 El cliente no vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
+| `GET /api/panel/services` | 🔒 Todos los servicios, también los inactivos |
+| `POST /api/panel/services` | 🔒 Crea un servicio; 400 si el nombre, la duración o el precio no son válidos |
+| `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian |
+| `POST /api/panel/services/{id}/activate` · `/deactivate` | 🔒 Vuelve a ofrecerlo o deja de ofrecerlo en la página |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -185,9 +191,9 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Configurar el negocio desde el panel.** Los servicios, empleados, horarios, descansos y días libres ya existen en
-  el dominio, con sus reglas y pruebas, pero hoy solo se cargan con los datos de ejemplo. Falta la pantalla para
-  administrarlos.
+- **Configurar los empleados desde el panel** (en curso, D-21). Los servicios ya se administran desde el panel. Los
+  empleados, sus horarios, descansos y días libres ya existen en el dominio, con sus reglas y pruebas, pero hoy solo
+  se cargan con los datos de ejemplo.
 - **Vista de semana** en el panel; hoy se ve un día a la vez.
 - **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos

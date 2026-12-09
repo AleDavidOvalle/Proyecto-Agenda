@@ -41,6 +41,10 @@ public sealed class BookingService(
         var service = await services.GetAsync(command.ServiceId, cancellationToken)
             ?? throw new NotFoundException("El servicio no existe.");
 
+        // Antes de buscar turnos: un servicio inactivo no tiene turnos libres, y sin esta revisión el cliente recibiría
+        // "ese turno ya no está libre" (409) en vez del motivo real.
+        service.EnsureBookable();
+
         var startUtc = command.Start.UtcDateTime;
         var date = calendar.LocalDateOf(startUtc);
 
