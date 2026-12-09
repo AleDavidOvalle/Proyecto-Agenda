@@ -207,3 +207,24 @@ actualizan por SignalR (D-13). En el panel, "Atendida" y "No asistió" quedan de
 cancelar pide confirmación porque no se puede deshacer; si alguien se salta la pantalla, la API responde 400. No se
 guarda quién hizo cada cambio: un registro de auditoría queda como mejora futura.
 
+## D-21 · El negocio configura servicios, empleados y horarios desde el panel
+Las reglas ya estaban en el dominio (nombre, duración en bloques de 15 minutos, precio, horario por día, descansos
+dentro del horario, días libres); faltaban la API del panel y las pantallas. Se hace en tres pasos, uno por PR:
+servicios; empleados y los servicios que presta cada uno; y el horario de cada empleado. El panel tiene un menú con
+sus secciones (Agenda, Servicios, Empleados). Nada se borra (regla 6): servicios y empleados se desactivan.
+
+El horario semanal se guarda completo con un `PUT /api/panel/employees/{id}/schedule`: la pantalla edita la semana
+como un formulario y la guarda de una vez, y Application aplica los métodos de la entidad día por día, así que las
+reglas siguen ahí. Se descartó un endpoint por cada hora y cada descanso: la pantalla haría muchas llamadas y una
+semana podría quedar guardada a medias. Los días libres sí van uno por uno, porque se agregan de a uno.
+
+Si un cambio deja por fuera citas confirmadas (desactivar un empleado, darle un día libre o cambiarle el horario), la
+API responde 409 con la lista de esas citas, y el negocio las cancela primero desde la agenda (D-20). Se descartó
+guardar el cambio y solo advertir: es fácil ignorar la advertencia, y el cliente llegaría a una cita que el negocio ya
+no espera. Cambiar la duración o el precio de un servicio, o desactivarlo, no afecta las citas ya reservadas, porque
+cada cita guarda su propio horario; un servicio inactivo solo deja de poderse reservar. Esa revisión se hace antes de
+buscar turnos: sin ella, el cliente recibía "ese turno ya no está libre" (409) en vez del motivo real.
+
+No hay roles: cualquier usuario del panel puede configurar. Si dos personas editan lo mismo a la vez, se guarda lo
+último. Las dos cosas quedan como mejoras futuras.
+
