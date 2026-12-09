@@ -34,4 +34,18 @@ public class AppointmentEmailsTests
         Assert.Contains($"http://localhost:4200/cancelar?cita={appointment.Id}&codigo=codigo-123", email.Body);
         Assert.EndsWith("Barbería La Navaja", email.Body);
     }
+
+    [Fact]
+    public void CancellationByBusiness_ApologizesAndLinksToBookAgain()
+    {
+        var appointment = BookAt(new DateTime(2026, 12, 10, 19, 30, 0, DateTimeKind.Utc));
+
+        var email = Emails.CancellationByBusiness(appointment, "Corte");
+
+        Assert.Equal("Tu cita fue cancelada: Corte, jueves 10 de diciembre a las 2:30 p. m.", email.Subject);
+        Assert.Contains("tuvimos que cancelar tu cita del jueves 10 de diciembre a las 2:30 p. m. (Corte).", email.Body);
+        Assert.DoesNotContain("m..", email.Body); // La hora ya termina en punto: la frase no puede agregar otro.
+        Assert.Contains("http://localhost:4200/", email.Body);
+        Assert.DoesNotContain("/cancelar", email.Body);
+    }
 }
