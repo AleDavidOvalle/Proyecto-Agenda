@@ -12,6 +12,10 @@ internal sealed class AppointmentRepository(AgendaDbContext db) : IAppointmentRe
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
+    // Los bloques (OwnsMany) se cargan junto con la cita: son parte de ella.
+    public Task<Appointment?> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Appointments.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
     public async Task<IReadOnlyList<Appointment>> GetForEmployeeAsync(
         Guid employeeId, DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
         await db.Appointments

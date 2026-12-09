@@ -8,6 +8,11 @@ export const routes: Routes = [
     loadComponent: () => import('./booking/booking-page').then((m) => m.BookingPage),
   },
   {
+    path: 'cancelar',
+    title: 'Cancelar mi cita',
+    loadComponent: () => import('./cancel/cancel-page').then((m) => m.CancelPage),
+  },
+  {
     path: 'panel/login',
     title: 'Panel · Iniciar sesión',
     loadComponent: () => import('./panel/login-page').then((m) => m.LoginPage),
