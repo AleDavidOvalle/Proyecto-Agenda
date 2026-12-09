@@ -1,6 +1,8 @@
 using Agenda.Api.Errors;
 using Agenda.Api.OpenApi;
+using Agenda.Api.Realtime;
 using Agenda.Application;
+using Agenda.Application.Abstractions;
 using Agenda.Infrastructure;
 using Agenda.Infrastructure.Auth;
 using Agenda.Infrastructure.Persistence;
@@ -19,10 +21,28 @@ builder.Services.AddInfrastructure(connectionString, jwtOptions);
 
 // El panel manda el token en cada petición; aquí se revisa la firma, el emisor, la audiencia y que no esté vencido.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options => options.TokenValidationParameters = jwtOptions.CreateValidationParameters());
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = jwtOptions.CreateValidationParameters();
+
+        // El navegador no deja poner el encabezado Authorization al abrir un WebSocket, así que SignalR manda el
+        // token en la URL (?access_token=...). Solo se acepta así en /hubs; el resto de la API exige el encabezado.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.Request.Path.StartsWithSegments("/hubs"))
+                    context.Token = token;
+                return Task.CompletedTask;
+            },
+        };
+    });
 builder.Services.AddAuthorization();
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IAgendaNotifier, SignalRAgendaNotifier>();
 builder.Services.AddOpenApi(options =>
 {
     options.AddDocumentTransformer<BearerSecurityTransformer>();
@@ -54,6 +74,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<AgendaHub>(AgendaHub.Path);
 
 app.Run();
 
