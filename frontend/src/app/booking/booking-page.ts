@@ -1,5 +1,7 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { afterNextRender, Component, computed, inject, Injector, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -7,11 +9,12 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatStepper, MatStepperModule } from '@angular/material/stepper';
+import { map } from 'rxjs';
 import { Service } from '../core/api-models';
 import { fromIsoDate, offsetOf, toIsoDate } from '../core/business-time';
+import { initials } from '../panel/agenda-layout';
 import { AnyEmployee, BookingStore, EmployeeChoice } from './booking-store';
 
 const DateAndTimeStep = 2;
@@ -28,7 +31,6 @@ const DateAndTimeStep = 2;
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatListModule,
     MatProgressSpinnerModule,
     MatStepperModule,
   ],
@@ -44,6 +46,30 @@ export class BookingPage {
   protected readonly anyEmployee = AnyEmployee;
   protected readonly today = new Date();
   protected readonly offsetOf = offsetOf;
+  protected readonly initials = initials;
+
+  /** En pantallas angostas el stepper va vertical y el resumen queda debajo. */
+  protected readonly narrow = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 840px)')
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
+
+  /** Las horas libres separadas en mañana, tarde y noche, para no mostrar una lista larga. */
+  protected readonly timeGroups = computed(() => {
+    const groups = [
+      { label: 'Mañana', times: [] as string[] },
+      { label: 'Tarde', times: [] as string[] },
+      { label: 'Noche', times: [] as string[] },
+    ];
+    for (const start of this.store.times()) {
+      const hour = Number(start.slice(11, 13)); // La hora del negocio, tal como viene.
+      groups[hour < 12 ? 0 : hour < 18 ? 1 : 2].times.push(start);
+    }
+    return groups.filter((group) => group.times.length > 0);
+  });
+
   protected readonly selectedDate = computed(() => {
     const date = this.store.date();
     return date ? fromIsoDate(date) : null;

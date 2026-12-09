@@ -45,9 +45,9 @@ describe('authInterceptor', () => {
     signIn();
     setUp();
 
-    http.get('/api/panel/appointments').subscribe();
+    http.get('/api/panel/agenda').subscribe();
 
-    expect(backend.expectOne('/api/panel/appointments').request.headers.get('Authorization')).toBe(
+    expect(backend.expectOne('/api/panel/agenda').request.headers.get('Authorization')).toBe(
       'Bearer token-1',
     );
   });
@@ -65,10 +65,8 @@ describe('authInterceptor', () => {
     signIn();
     setUp();
 
-    const request = firstValueFrom(http.get('/api/panel/appointments'));
-    backend
-      .expectOne('/api/panel/appointments')
-      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    const request = firstValueFrom(http.get('/api/panel/agenda'));
+    backend.expectOne('/api/panel/agenda').flush(null, { status: 401, statusText: 'Unauthorized' });
 
     await expect(request).rejects.toMatchObject({ status: 401 });
     expect(TestBed.inject(AuthSession).isAuthenticated()).toBe(false);

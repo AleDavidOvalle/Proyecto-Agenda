@@ -1,98 +1,74 @@
 .page {
-  max-width: 1000px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 28px 24px 48px;
 }
 
+/* Encabezado: el día, cómo moverse entre días y la sesión. */
 .header {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px 24px;
 }
 
 .title {
-  font: var(--mat-sys-headline-small);
-  margin: 0;
   flex: 1;
+  min-width: 260px;
+}
+
+.day {
+  margin: 4px 0 0;
+  font-size: 34px;
+  line-height: 1.15;
+}
+
+.day::first-letter {
+  text-transform: uppercase;
+}
+
+.day-nav,
+.account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hidden-input {
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+
+.account {
+  gap: 12px;
 }
 
 .user {
   color: var(--mat-sys-on-surface-variant);
 }
 
-.day-nav {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.date-field {
-  width: 180px;
-}
-
-.day-title {
-  font: var(--mat-sys-title-medium);
-  margin: 16px 0 4px;
-}
-
-.day-title::first-letter {
-  text-transform: uppercase;
-}
-
-.count,
-.contact {
-  color: var(--mat-sys-on-surface-variant);
-}
-
-.contact {
-  font: var(--mat-sys-body-small);
-}
-
-.error {
-  color: var(--mat-sys-error);
-}
-
-.cancelled td {
-  opacity: 0.5;
-  text-decoration: line-through;
-}
-
-.cancelled td:last-child {
-  text-decoration: none;
-}
-
-.status {
-  padding: 2px 8px;
-  border-radius: 8px;
-  font: var(--mat-sys-label-medium);
-  background: var(--mat-sys-surface-container-high);
-}
-
-.status[data-status='Confirmed'] {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
-}
-
-.status[data-status='NoShow'] {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
-}
-
 .live {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
   font: var(--mat-sys-label-medium);
   color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-high);
 }
 
 .live-on {
-  color: var(--mat-sys-primary);
+  color: var(--app-success);
+  background: var(--app-success-soft);
 }
 
 .live-off {
   color: var(--mat-sys-error);
+  background: var(--mat-sys-error-container);
 }
 
 .dot {
@@ -100,4 +76,436 @@
   height: 8px;
   border-radius: 50%;
   background: currentColor;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Números del día. */
+.stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 20px;
+}
+
+.stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 18px;
+}
+
+.stat-value {
+  font: var(--mat-sys-headline-small);
+  font-weight: 600;
+}
+
+.stat-value.confirmed {
+  color: var(--mat-sys-primary);
+}
+
+.stat-value.attended {
+  color: var(--app-success);
+}
+
+.stat-value.cancelled {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.stat-label {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.toggle {
+  margin-left: auto;
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.message p {
+  flex: 1;
+  margin: 0;
+}
+
+.spinner {
+  margin: 64px auto;
+}
+
+/* La vista de día: horas a la izquierda y una columna por empleado. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.workspace.with-detail {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+
+.board {
+  overflow-x: auto;
+  transition: opacity 150ms;
+}
+
+.board.loading {
+  opacity: 0.6;
+}
+
+.board-grid {
+  --header-height: 68px;
+  --gutter: 72px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--columns), minmax(180px, 1fr));
+  grid-template-rows: var(--header-height) auto;
+  min-width: calc(var(--gutter) + var(--columns) * 180px);
+}
+
+.corner,
+.column-header {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.column-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-left: 1px solid var(--app-border);
+}
+
+.column-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.employee-name {
+  font: var(--mat-sys-title-small);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.employee-hours {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+/* La columna de horas queda fija cuando la agenda se desplaza de lado (en celular). */
+.corner,
+.gutter {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.hour-label {
+  position: absolute;
+  right: 10px;
+  transform: translateY(-50%);
+  font: var(--mat-sys-label-small);
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+}
+
+.hour-label:first-child {
+  transform: translateY(4px);
+}
+
+.hour-label:last-child {
+  transform: translateY(-100%);
+}
+
+/* Fuera del horario se ve rayado; el horario de trabajo, liso. */
+.lane {
+  position: relative;
+  border-left: 1px solid var(--app-border);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--mat-sys-surface-container),
+    var(--mat-sys-surface-container) 6px,
+    var(--mat-sys-surface-container-high) 6px,
+    var(--mat-sys-surface-container-high) 12px
+  );
+}
+
+.working {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--app-border);
+  pointer-events: none;
+}
+
+/* Una cita: alto según su duración y color según su estado. */
+.block {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 10px;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-left: 4px solid var(--mat-sys-primary);
+  border-radius: 8px;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  transition:
+    box-shadow 120ms,
+    transform 120ms;
+}
+
+.block:hover,
+.block:focus-visible {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+  transform: translateY(-1px);
+  outline: none;
+}
+
+.block.selected {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
+}
+
+.block[data-status='Attended'] {
+  border-left-color: var(--app-success);
+  color: #17402a;
+  background: var(--app-success-soft);
+}
+
+.block[data-status='NoShow'] {
+  border-left-color: var(--mat-sys-error);
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+}
+
+.block[data-status='Cancelled'] {
+  z-index: 0;
+  opacity: 0.7;
+  border: 1px dashed var(--mat-sys-outline);
+  border-left-width: 4px;
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-lowest);
+}
+
+.block[data-status='Cancelled'] .block-customer {
+  text-decoration: line-through;
+}
+
+.block-main {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.block-time {
+  flex: none;
+  font: var(--mat-sys-label-medium);
+  font-weight: 600;
+}
+
+.block-customer {
+  font: var(--mat-sys-label-large);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.block-service {
+  font: var(--mat-sys-body-small);
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Una cita de 15 minutos solo tiene alto para una línea. */
+.block.compact {
+  padding: 0 8px;
+}
+
+.block.compact .block-service {
+  display: none;
+}
+
+/* La hora actual. */
+.now-line {
+  position: absolute;
+  left: calc(var(--gutter) - 6px);
+  right: 0;
+  z-index: 2;
+  height: 2px;
+  background: var(--app-accent);
+  pointer-events: none;
+}
+
+.now-line::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--app-accent);
+}
+
+/* Detalle de la cita elegida. */
+.detail {
+  position: sticky;
+  top: 16px;
+  padding: 16px 20px 20px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-customer {
+  margin: 12px 0 4px;
+  font-size: 26px;
+}
+
+.detail-when {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-when::first-letter {
+  text-transform: uppercase;
+}
+
+.detail-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.detail-list dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-list dt mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.detail-list dd {
+  margin: 0 0 0 24px;
+  word-break: break-word;
+}
+
+.detail-list a {
+  color: var(--mat-sys-primary);
+}
+
+.status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+
+.status[data-status='Attended'] {
+  color: var(--app-success);
+  background: var(--app-success-soft);
+}
+
+.status[data-status='NoShow'] {
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+}
+
+.status[data-status='Cancelled'] {
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-high);
+}
+
+@media (max-width: 900px) {
+  .workspace.with-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail {
+    position: static;
+  }
+
+  .toggle {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 20px 12px 40px;
+  }
+
+  .day {
+    font-size: 28px;
+  }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .stat {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    padding: 8px 4px;
+  }
+
+  .stat-label {
+    font: var(--mat-sys-label-small);
+  }
+
+  .toggle {
+    grid-column: 1 / -1;
+  }
+
+  .board-grid {
+    --gutter: 56px;
+  }
 }

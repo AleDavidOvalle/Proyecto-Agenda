@@ -62,7 +62,7 @@ public class RealtimeApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
         // Un token en la URL puede quedar en el historial o en los logs: fuera de /hubs solo vale el encabezado.
         var token = await factory.LoginAsNewPanelUserAsync();
 
-        var response = await _client.GetAsync($"/api/panel/appointments?date={Day:yyyy-MM-dd}&access_token={token}");
+        var response = await _client.GetAsync($"/api/panel/agenda?date={Day:yyyy-MM-dd}&access_token={token}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

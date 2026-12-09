@@ -3,6 +3,7 @@ using Agenda.Api.OpenApi;
 using Agenda.Api.Realtime;
 using Agenda.Application;
 using Agenda.Application.Abstractions;
+using Agenda.Application.Common;
 using Agenda.Infrastructure;
 using Agenda.Infrastructure.Auth;
 using Agenda.Infrastructure.Email;
@@ -22,7 +23,10 @@ var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<Jw
 var emailOptions = builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
 var jobsOptions = builder.Configuration.GetSection(JobsOptions.SectionName).Get<JobsOptions>() ?? new JobsOptions();
 
-builder.Services.AddApplication(timeZoneId, publicUrl);
+var businessName = builder.Configuration["Business:Name"]
+    ?? throw new InvalidOperationException("Falta el nombre del negocio (Business:Name).");
+
+builder.Services.AddApplication(timeZoneId, publicUrl, new BusinessProfile(businessName));
 builder.Services.AddInfrastructure(connectionString, jwtOptions, emailOptions, jobsOptions);
 
 // El panel manda el token en cada petición; aquí se revisa la firma, el emisor, la audiencia y que no esté vencido.
