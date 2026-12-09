@@ -21,6 +21,9 @@ public sealed class Appointment : Entity
 
     public AppointmentStatus Status { get; private set; }
 
+    /// <summary>El hash del código del link para cancelar (D-15); el código mismo no se guarda.</summary>
+    public string? CancellationCodeHash { get; private set; }
+
     /// <summary>Los bloques de 15 minutos que ocupa la cita (D-03).</summary>
     public IReadOnlyCollection<AppointmentSlot> Slots => _slots.AsReadOnly();
 
@@ -61,6 +64,21 @@ public sealed class Appointment : Entity
 
         return appointment;
     }
+
+    /// <summary>
+    /// Crea el código del link para cancelar y devuelve el código en claro, para ponerlo en el correo. Solo se guarda
+    /// su hash: después de este momento nadie puede volver a obtener el código.
+    /// </summary>
+    public string IssueCancellationCode()
+    {
+        var code = CancellationCode.Generate();
+        CancellationCodeHash = CancellationCode.Hash(code);
+        return code;
+    }
+
+    /// <summary>Si el código del link es el de esta cita.</summary>
+    public bool MatchesCancellationCode(string code) =>
+        CancellationCodeHash is not null && !string.IsNullOrEmpty(code) && CancellationCode.Matches(code, CancellationCodeHash);
 
     /// <summary>Regla 5: el cliente cancela con su link hasta 2 horas antes.</summary>
     public void CancelByCustomer(DateTime nowUtc)

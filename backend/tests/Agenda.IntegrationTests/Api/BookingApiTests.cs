@@ -5,6 +5,7 @@ using Agenda.Application.Booking;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace Agenda.IntegrationTests.Api;
 
@@ -125,13 +126,18 @@ public class BookingApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task TenCustomersBookingTheSameSlotAtOnce_OnlyOneGetsIt()
     {
         var (service, laura, _) = await SeedAsync();
+        var email = $"{Guid.NewGuid():N}@correo.com";
 
         // Diez peticiones HTTP simultáneas por el mismo turno: todas ven el turno libre al consultar,
         // pero la base de datos solo deja guardar una.
         var responses = await Task.WhenAll(Enumerable.Range(0, 10)
-            .Select(_ => PostAsync(Booking(service.Id, laura.Id, At(10)))));
+            .Select(_ => PostAsync(Booking(service.Id, laura.Id, At(10), email))));
 
         Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
         Assert.Equal(9, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+
+        // El correo se guarda en la misma transacción que la cita (D-14): las 9 reservas rechazadas no dejan correo.
+        await using var db = factory.CreateDbContext();
+        Assert.Equal(1, await db.OutboxEmails.CountAsync(e => e.To == email));
     }
 }

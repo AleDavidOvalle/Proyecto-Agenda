@@ -2,7 +2,9 @@ using System.Net.Http.Json;
 using Agenda.Application.Abstractions;
 using Agenda.Application.Auth;
 using Agenda.Domain.Staff;
+using Agenda.Infrastructure.Email;
 using Agenda.Infrastructure.Persistence;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +19,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// <summary>La clave con la que la API de prueba firma y valida los tokens.</summary>
     public const string JwtSigningKey = "clave-de-las-pruebas-de-integracion-0123456789";
 
+    /// <summary>Los correos "enviados" por la API de prueba.</summary>
+    public FakeEmailSender Emails { get; } = new();
+
     private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -24,6 +29,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseEnvironment("Testing"); // Sin datos de ejemplo: cada prueba crea los suyos.
         builder.UseSetting("ConnectionStrings:Agenda", _container.GetConnectionString());
         builder.UseSetting("Jwt:SigningKey", JwtSigningKey);
+
+        // El proceso que envía correos no corre solo: las pruebas lo llaman cuando quieren, con un envío falso.
+        builder.UseSetting("Email:OutboxWorkerEnabled", "false");
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 
     /// <summary>Crea un usuario del panel con un correo único, inicia sesión con él y devuelve el token.</summary>

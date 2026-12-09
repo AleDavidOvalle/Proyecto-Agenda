@@ -1,6 +1,8 @@
 using Agenda.Application.Auth;
 using Agenda.Application.Availability;
 using Agenda.Application.Booking;
+using Agenda.Application.Cancellation;
+using Agenda.Application.Emails;
 using Agenda.Application.Catalog;
 using Agenda.Application.Common;
 using Agenda.Application.Panel;
@@ -10,8 +12,12 @@ namespace Agenda.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services, string businessTimeZoneId)
+    /// <param name="publicUrl">La dirección de la página pública, para los links de los correos.</param>
+    public static IServiceCollection AddApplication(
+        this IServiceCollection services, string businessTimeZoneId, string publicUrl)
     {
+        services.AddSingleton(new PublicLinks(publicUrl));
+        services.AddSingleton<AppointmentEmails>();
         services.AddSingleton(new BusinessCalendar(TimeZoneInfo.FindSystemTimeZoneById(businessTimeZoneId)));
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<CatalogQueries>();
@@ -19,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<BookingService>();
         services.AddScoped<AuthService>();
         services.AddScoped<PanelQueries>();
+        services.AddScoped<CustomerCancellationService>();
         return services;
     }
 }
