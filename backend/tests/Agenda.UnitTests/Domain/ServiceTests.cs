@@ -42,4 +42,16 @@ public class ServiceTests
 
         Assert.False(service.IsActive);
     }
+
+    [Fact]
+    public void EnsureBookable_OnlyFailsWhenInactive()
+    {
+        var service = Service.Create("Corte", TimeSpan.FromMinutes(30), 25_000m);
+        service.EnsureBookable();
+
+        service.Deactivate();
+
+        var error = Assert.Throws<DomainException>(service.EnsureBookable);
+        Assert.Equal("Este servicio ya no está disponible.", error.Message);
+    }
 }

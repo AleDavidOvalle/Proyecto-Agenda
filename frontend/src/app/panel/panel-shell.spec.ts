@@ -1,0 +1,32 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { AuthSession } from '../core/auth/auth-session';
+import { PanelShell } from './panel-shell';
+
+describe('PanelShell', () => {
+  it('muestra las secciones del panel y cierra la sesión', async () => {
+    const session = { userName: () => 'Administrador', logout: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [PanelShell],
+      providers: [provideRouter([]), { provide: AuthSession, useValue: session }],
+    });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PanelShell);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const links = [...element.querySelectorAll('a[mat-tab-link]')].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ]);
+    expect(links).toEqual([
+      ['calendar_month Agenda', '/panel'],
+      ['content_cut Servicios', '/panel/servicios'],
+    ]);
+    expect(element.textContent).toContain('Administrador');
+
+    element.querySelector<HTMLButtonElement>('button[aria-label="Cerrar sesión"]')!.click();
+    expect(session.logout).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/panel/login']);
+  });
+});

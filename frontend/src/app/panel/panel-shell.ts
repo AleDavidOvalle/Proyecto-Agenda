@@ -1,0 +1,115 @@
+import { Component, inject } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTabsModule } from '@angular/material/tabs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthSession } from '../core/auth/auth-session';
+
+/** El marco del panel: el menú (Agenda, Servicios…) y la sesión; cada sección se muestra debajo (D-21). */
+@Component({
+  selector: 'app-panel-shell',
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatTabsModule,
+    MatTooltipModule,
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+  ],
+  template: `
+    <div class="bar">
+      <nav
+        mat-tab-nav-bar
+        mat-stretch-tabs="false"
+        mat-align-tabs="start"
+        [tabPanel]="panel"
+        class="tabs"
+        aria-label="Secciones del panel"
+      >
+        @for (link of links; track link.path) {
+          <a
+            mat-tab-link
+            [routerLink]="link.path"
+            routerLinkActive
+            #active="routerLinkActive"
+            [routerLinkActiveOptions]="{ exact: true }"
+            [active]="active.isActive"
+          >
+            <mat-icon>{{ link.icon }}</mat-icon> {{ link.label }}
+          </a>
+        }
+      </nav>
+      <div class="account">
+        <span class="user">{{ session.userName() }}</span>
+        <button
+          mat-icon-button
+          (click)="logout()"
+          aria-label="Cerrar sesión"
+          matTooltip="Cerrar sesión"
+        >
+          <mat-icon>logout</mat-icon>
+        </button>
+      </div>
+    </div>
+    <mat-tab-nav-panel #panel>
+      <router-outlet />
+    </mat-tab-nav-panel>
+  `,
+  styles: `
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--app-border);
+      background: var(--mat-sys-surface-container-lowest);
+    }
+
+    .tabs {
+      flex: 1;
+      min-width: 0;
+      border-bottom: 0;
+    }
+
+    .tabs mat-icon {
+      margin-right: 8px;
+    }
+
+    .account {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .user {
+      color: var(--mat-sys-on-surface-variant);
+    }
+
+    @media (max-width: 600px) {
+      .bar {
+        padding: 0 8px;
+      }
+
+      .user,
+      .tabs mat-icon {
+        display: none;
+      }
+    }
+  `,
+})
+export class PanelShell {
+  protected readonly session = inject(AuthSession);
+  private readonly router = inject(Router);
+
+  protected readonly links = [
+    { path: '/panel', label: 'Agenda', icon: 'calendar_month' },
+    { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut' },
+  ];
+
+  protected logout(): void {
+    this.session.logout();
+    void this.router.navigate(['/panel/login']);
+  }
+}

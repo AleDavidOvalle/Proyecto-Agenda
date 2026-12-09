@@ -18,10 +18,22 @@ export const routes: Routes = [
     loadComponent: () => import('./panel/login-page').then((m) => m.LoginPage),
   },
   {
+    // Todo el panel comparte el menú de arriba (D-21) y exige la sesión.
     path: 'panel',
-    title: 'Panel · Agenda',
     canActivate: [authGuard],
-    loadComponent: () => import('./panel/agenda-page').then((m) => m.AgendaPage),
+    loadComponent: () => import('./panel/panel-shell').then((m) => m.PanelShell),
+    children: [
+      {
+        path: '',
+        title: 'Panel · Agenda',
+        loadComponent: () => import('./panel/agenda-page').then((m) => m.AgendaPage),
+      },
+      {
+        path: 'servicios',
+        title: 'Panel · Servicios',
+        loadComponent: () => import('./panel/services-page').then((m) => m.ServicesPage),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];
