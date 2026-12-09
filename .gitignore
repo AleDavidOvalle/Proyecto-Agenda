@@ -1,0 +1,2 @@
+# Secretos del docker-compose (D-17): se copian de .env.example y nunca se suben.
+.env

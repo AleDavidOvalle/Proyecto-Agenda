@@ -137,6 +137,25 @@ Queda una carrera muy improbable: si el cliente cancela en el mismo instante en 
 cambios se guardan y le llega el recordatorio de una cita cancelada. Se evitaría con un control de concurrencia
 optimista (una columna `rowversion` en las citas); se deja como mejora futura.
 
+## D-17 · Docker: una demo para correr en una máquina, con los secretos en un `.env`
+El `docker-compose.yml` es un entorno de demostración, no de producción (va con la D-06: no hay despliegue por ahora).
+Levanta cuatro contenedores: SQL Server, la API, el frontend servido por nginx y Mailpit. Nginx sirve la página y le
+pasa `/api` y `/hubs` a la API (con el WebSocket de SignalR), igual que el proxy de desarrollo de la D-11: el navegador
+ve un solo origen y la API sigue sin CORS. La API corre en modo Development para que aplique las migraciones, cree la
+barbería de ejemplo y muestre Swagger; quien clone el repositorio lo prueba todo sin instalar .NET, Node ni SQL Server.
+
+Los secretos (la contraseña de SQL Server y la clave del JWT) van en un archivo `.env` que no se sube; en el
+repositorio queda `.env.example` con instrucciones. Si falta una variable, compose se detiene antes de arrancar y dice
+cuál falta (`${VAR:?mensaje}`). Se descartó dejar valores fijos en el compose: sería un solo comando en vez de dos,
+pero un secreto escrito en un archivo público es justo lo que un revisor marca, aunque sea de demostración.
+
+Las dos imágenes se construyen en etapas: se compila con el SDK de .NET o con Node, y a la imagen final solo pasa lo
+publicado (el runtime de ASP.NET o nginx). La API corre con el usuario `app`, sin permisos de root. Primero se copian
+solo los `.csproj` y el `package.json`, para que la descarga de paquetes quede en caché mientras no cambien las
+dependencias. La API espera a que SQL Server responda (`healthcheck` + `depends_on`). Para producción faltaría, entre
+otras cosas: modo Production, HTTPS, un usuario de base de datos con menos permisos que `sa`, migraciones como un paso
+aparte y los secretos en un gestor (Key Vault o similar) en vez de un archivo.
+
 ## D-18 · El diseño: una marca propia y la agenda como vista de día
 El portafolio se juzga en los primeros segundos, y con el tema de Material por defecto la agenda se veía como una
 tabla genérica. El negocio de ejemplo pasa a llamarse "Barbería La Navaja" y el nombre sale de la configuración
