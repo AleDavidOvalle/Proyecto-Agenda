@@ -1,0 +1,160 @@
+<main class="page">
+  @if (store.confirmed(); as appointment) {
+    <mat-card appearance="outlined" class="confirmation">
+      <mat-card-header>
+        <mat-icon mat-card-avatar class="confirmation-icon">event_available</mat-icon>
+        <mat-card-title>¡Listo! Tu cita quedó reservada</mat-card-title>
+        <mat-card-subtitle>Guarda estos datos</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <dl class="summary">
+          <dt>Servicio</dt>
+          <dd>{{ appointment.serviceName }}</dd>
+          <dt>Te atiende</dt>
+          <dd>{{ appointment.employeeName }}</dd>
+          <dt>Cuándo</dt>
+          <dd>
+            {{ appointment.start | date: "EEEE d 'de' MMMM" : offsetOf(appointment.start) }},
+            {{ appointment.start | date: 'h:mm a' : offsetOf(appointment.start) }}
+          </dd>
+        </dl>
+      </mat-card-content>
+      <mat-card-actions>
+        <button mat-button (click)="startOver()">Reservar otra cita</button>
+      </mat-card-actions>
+    </mat-card>
+  } @else {
+    <h1 class="title">Reserva tu cita</h1>
+
+    @if (store.error(); as error) {
+      <p class="error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
+    }
+
+    <mat-stepper linear orientation="vertical">
+      <mat-step label="Servicio" [completed]="!!store.service()">
+        @if (store.services.error()) {
+          <p class="error" role="alert">No pudimos cargar los servicios.</p>
+          <button mat-button (click)="store.services.reload()">Reintentar</button>
+        } @else if (store.services.isLoading()) {
+          <mat-spinner diameter="32" />
+        } @else {
+          <mat-action-list>
+            @for (service of store.services.value(); track service.id) {
+              <button
+                mat-list-item
+                (click)="chooseService(service)"
+                [activated]="service.id === store.service()?.id"
+              >
+                <span matListItemTitle>{{ service.name }}</span>
+                <span matListItemLine>
+                  {{ service.durationMinutes }} min ·
+                  {{ service.price | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}
+                </span>
+              </button>
+            } @empty {
+              <p>Por ahora no hay servicios para reservar.</p>
+            }
+          </mat-action-list>
+        }
+      </mat-step>
+
+      <mat-step label="Quién te atiende" [completed]="!!store.employee()">
+        @if (store.employees.error()) {
+          <p class="error" role="alert">No pudimos cargar los empleados.</p>
+          <button mat-button (click)="store.employees.reload()">Reintentar</button>
+        } @else if (store.employees.isLoading()) {
+          <mat-spinner diameter="32" />
+        } @else {
+          <mat-action-list>
+            <button
+              mat-list-item
+              (click)="chooseEmployee(anyEmployee)"
+              [activated]="store.employee() === anyEmployee"
+            >
+              <span matListItemTitle>Cualquiera</span>
+              <span matListItemLine>Te atiende quien tenga el turno libre</span>
+            </button>
+            @for (employee of store.employees.value() ?? []; track employee.id) {
+              <button
+                mat-list-item
+                (click)="chooseEmployee(employee)"
+                [activated]="employee.id === store.employee()?.id"
+              >
+                <span matListItemTitle>{{ employee.name }}</span>
+              </button>
+            }
+          </mat-action-list>
+        }
+        <button mat-button matStepperPrevious>Atrás</button>
+      </mat-step>
+
+      <mat-step label="Día y hora" [completed]="!!store.start()">
+        <div class="date-time">
+          <mat-calendar
+            [minDate]="today"
+            [selected]="selectedDate()"
+            (selectedChange)="chooseDate($event)"
+          />
+
+          <section class="times" aria-live="polite">
+            @if (!store.date()) {
+              <p>Elige un día en el calendario.</p>
+            } @else if (store.availability.error()) {
+              <p class="error" role="alert">No pudimos cargar las horas libres.</p>
+              <button mat-button (click)="store.availability.reload()">Reintentar</button>
+            } @else if (store.availability.isLoading()) {
+              <mat-spinner diameter="32" />
+            } @else {
+              @for (start of store.times(); track start) {
+                <button
+                  mat-stroked-button
+                  (click)="chooseStart(start)"
+                  [class.selected]="start === store.start()"
+                >
+                  {{ start | date: 'h:mm a' : offsetOf(start) }}
+                </button>
+              } @empty {
+                <p>No hay turnos libres ese día. Prueba con otro.</p>
+              }
+            }
+          </section>
+        </div>
+        <button mat-button matStepperPrevious>Atrás</button>
+      </mat-step>
+
+      <mat-step label="Tus datos" [stepControl]="customerForm">
+        @if (store.start(); as start) {
+          <p class="choice">
+            {{ store.service()?.name }} con {{ store.employee()?.name }} ·
+            {{ start | date: "EEEE d 'de' MMMM, h:mm a" : offsetOf(start) }}
+          </p>
+        }
+
+        <form [formGroup]="customerForm" (ngSubmit)="book()" class="customer-form">
+          <mat-form-field>
+            <mat-label>Nombre</mat-label>
+            <input matInput formControlName="name" autocomplete="name" />
+            <mat-error>Escribe tu nombre.</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Correo</mat-label>
+            <input matInput type="email" formControlName="email" autocomplete="email" />
+            <mat-error>Escribe un correo válido.</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Teléfono</mat-label>
+            <input matInput type="tel" formControlName="phone" autocomplete="tel" />
+            <mat-error>Escribe tu teléfono.</mat-error>
+          </mat-form-field>
+
+          <div class="actions">
+            <button mat-button type="button" matStepperPrevious>Atrás</button>
+            <button mat-flat-button type="submit" [disabled]="store.submitting()">
+              {{ store.submitting() ? 'Reservando…' : 'Reservar' }}
+            </button>
+          </div>
+        </form>
+      </mat-step>
+    </mat-stepper>
+  }
+</main>

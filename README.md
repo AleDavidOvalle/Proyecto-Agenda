@@ -6,7 +6,7 @@ reserva sin crear cuenta.
 
 ## Estado actual
 
-Proyecto en construcción, semana 2 de 4.
+Proyecto en construcción, semana 3 de 4.
 
 - ✅ **Arquitectura:** Clean Architecture en 4 capas, con pruebas que fallan si una capa depende de otra
   que no debe (`tests/Agenda.ArchitectureTests`).
@@ -20,7 +20,10 @@ Proyecto en construcción, semana 2 de 4.
   simultáneas del mismo turno: 1 recibe 201 y 9 reciben 409.
 - ✅ **Login del panel:** JWT de 8 horas, contraseñas con hash PBKDF2 y una tabla propia de usuarios (D-10). Las
   pruebas cubren token ausente, firmado con otra clave y vencido: los tres reciben 401.
-- ⏳ **Siguiente:** el frontend (semana 3).
+- ✅ **Página pública de reservas (Angular):** servicio → quién atiende (o "cualquiera") → día y hora → datos →
+  confirmación, con Angular Material. Si otra persona toma el turno mientras el cliente llena sus datos, la página lo
+  avisa y le muestra las horas que siguen libres.
+- ⏳ **Siguiente:** el panel del negocio en Angular (login y agenda del día) y SignalR.
 
 Lo más interesante para revisar:
 
@@ -34,6 +37,7 @@ Lo más interesante para revisar:
 
 ```bash
 cd backend && dotnet test   # las pruebas de integración necesitan Docker encendido
+cd frontend && npm test
 ```
 
 ## Stack
@@ -115,6 +119,16 @@ botón **Authorize**. La cadena de conexión está en
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
 | `GET /api/panel/appointments?date=2026-12-07` | 🔒 La agenda del día con los datos de contacto de cada cliente |
+
+Para la página de reservas, con la API corriendo:
+
+```bash
+cd frontend
+npm install
+npm start   # http://localhost:4200
+```
+
+El servidor de Angular pasa las peticiones de `/api` a la API (`proxy.conf.json`), así que la API no necesita CORS (D-11).
 
 La clave con la que se firman los tokens está en `appsettings.Development.json` y sirve solo para desarrollo. Fuera de
 desarrollo se pasa por variable de entorno (`Jwt__SigningKey`) y la API no arranca si falta o es muy corta.
