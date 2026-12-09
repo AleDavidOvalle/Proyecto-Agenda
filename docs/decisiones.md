@@ -80,3 +80,16 @@ que JavaScript no puede leer, pero exige cambiar la autenticación de la API (D-
 El token solo se envía a `/api/panel/...`; la página pública no lo manda aunque haya sesión. Si la API responde 401
 (el token venció), el panel cierra la sesión y vuelve al login. El guard de las rutas solo evita mostrar una pantalla
 vacía: quien protege los datos es la API.
+
+## D-13 · SignalR solo avisa qué día cambió; el panel vuelve a pedir la agenda
+Cuando entra una cita, el servidor manda por SignalR el aviso `AgendaChanged` con la fecha (`"2026-12-10"`), no la cita
+completa. Si el panel está mirando ese día, vuelve a pedir la agenda al endpoint de siempre
+(`GET /api/panel/appointments`). Así los datos tienen una sola fuente y el panel no tiene que insertar ni ordenar citas
+a mano. Además, cancelar una cita o cambiar su estado mandarán el mismo aviso, sin lógica nueva en el panel. El costo
+es una petición más por aviso, algo que no se nota en un negocio pequeño.
+
+El hub (`/hubs/agenda`) exige el mismo JWT del panel. El navegador no deja poner el encabezado `Authorization` al abrir
+un WebSocket, así que SignalR manda el token en la URL (`?access_token=...`). La API solo lo acepta así en `/hubs`, y
+fuera de ahí exige el encabezado: un token en la URL puede quedar en logs o en el historial. El aviso es de mejor
+esfuerzo: si falla, la cita ya está guardada y la reserva responde 201 de todos modos; el error queda en el log. La
+conexión se reconecta sola, y al volver el panel pide la agenda otra vez por si se perdió algún aviso.
