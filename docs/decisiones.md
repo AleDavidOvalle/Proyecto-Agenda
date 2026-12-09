@@ -56,3 +56,13 @@ vencer, se vuelve a iniciar sesión. Si el correo no existe, la contraseña est�
 respuesta es la misma (401, "Correo o contraseña incorrectos."), para que el login no sirva para averiguar qué correos
 tienen cuenta. No hay registro público: en desarrollo el usuario se crea con los datos de ejemplo. Mejoras futuras:
 refresh token, roles (dueño y empleado) y limitar los intentos de login.
+
+## D-11 · Angular Material y la API en el mismo origen, sin CORS
+El frontend usa Angular Material: trae ya hechos el selector de fecha, el stepper y los formularios accesibles, y es
+común en las vacantes .NET + Angular. Así el tiempo va al flujo de reserva y al manejo de errores, no a dibujar
+componentes. Se descartaron el CSS propio (toma más tiempo que se vea bien) y Tailwind (llena las plantillas de clases).
+
+El navegador siempre llama a `/api` en el mismo origen de la página. En desarrollo, el servidor de Angular reenvía esas
+peticiones a la API con un proxy (`frontend/proxy.conf.json`), y en docker-compose lo hará nginx. Como para el
+navegador todo viene del mismo sitio, la API no necesita abrir CORS: una configuración menos que mantener y menos
+superficie de ataque.
