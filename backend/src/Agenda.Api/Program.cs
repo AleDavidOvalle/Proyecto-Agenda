@@ -5,6 +5,7 @@ using Agenda.Application;
 using Agenda.Application.Abstractions;
 using Agenda.Infrastructure;
 using Agenda.Infrastructure.Auth;
+using Agenda.Infrastructure.Email;
 using Agenda.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 
@@ -14,10 +15,13 @@ var connectionString = builder.Configuration.GetConnectionString("Agenda")
     ?? throw new InvalidOperationException("Falta la cadena de conexión 'Agenda'.");
 var timeZoneId = builder.Configuration["Business:TimeZone"]
     ?? throw new InvalidOperationException("Falta la zona horaria del negocio (Business:TimeZone).");
+var publicUrl = builder.Configuration["App:PublicUrl"]
+    ?? throw new InvalidOperationException("Falta la dirección de la página pública (App:PublicUrl).");
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+var emailOptions = builder.Configuration.GetSection(EmailOptions.SectionName).Get<EmailOptions>() ?? new EmailOptions();
 
-builder.Services.AddApplication(timeZoneId);
-builder.Services.AddInfrastructure(connectionString, jwtOptions);
+builder.Services.AddApplication(timeZoneId, publicUrl);
+builder.Services.AddInfrastructure(connectionString, jwtOptions, emailOptions);
 
 // El panel manda el token en cada petición; aquí se revisa la firma, el emisor, la audiencia y que no esté vencido.
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
