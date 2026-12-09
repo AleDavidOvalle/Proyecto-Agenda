@@ -71,6 +71,25 @@ public sealed class AppointmentEmails(BusinessCalendar calendar, PublicLinks lin
             """);
     }
 
+    /// <summary>El negocio canceló la cita (D-20): sin este correo, el cliente llegaría a una cita que ya no existe.</summary>
+    public EmailMessage CancellationByBusiness(Appointment appointment, string serviceName)
+    {
+        var when = Describe(appointment.StartUtc);
+        return new EmailMessage(
+            appointment.Customer.Email,
+            $"Tu cita fue cancelada: {serviceName}, {when}",
+            $"""
+            Hola, {appointment.Customer.Name}:
+
+            Lo sentimos: tuvimos que cancelar tu cita del {when} ({serviceName}).
+
+            Puedes reservar otra cuando quieras aquí:
+            {links.Booking}
+
+            {business.Name}
+            """);
+    }
+
     // Ej.: "jueves 10 de diciembre a las 9:00 a. m.". El "a. m." se arma a mano: el formato "tt" de la cultura depende
     // de la versión de ICU del sistema (en Windows usa espacios especiales), y el texto debe salir igual en Docker.
     private string Describe(DateTime utc)

@@ -1,17 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { httpResource } from '@angular/common/http';
+import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { PanelAppointment, PanelDay } from '../core/api-models';
 import { statusLabel } from '../core/appointment-status';
 import { AuthSession } from '../core/auth/auth-session';
 import { addDays, fromIsoDate, offsetOf, toIsoDate } from '../core/business-time';
+import { errorMessage } from '../core/problem-details';
 import { AgendaLive } from '../core/realtime/agenda-live';
 import {
   businessNow,
@@ -24,6 +28,16 @@ import {
   placement,
   visibleRange,
 } from './agenda-layout';
+import { CancelDialog } from './cancel-dialog';
+
+/** Lo que el negocio puede hacer con una cita confirmada (D-20), y el aviso que se muestra después. */
+type StatusAction = 'attended' | 'no-show' | 'cancel';
+
+const ActionDone: Record<StatusAction, string> = {
+  attended: 'Cita marcada como atendida.',
+  'no-show': 'Cita marcada como "no asistió".',
+  cancel: 'Cita cancelada. Le enviamos un correo al cliente.',
+};
 
 /** Un bloque ya ubicado en la vista de día. */
 interface Block {
@@ -52,12 +66,17 @@ export class AgendaPage {
   protected readonly session = inject(AuthSession);
   protected readonly live = inject(AgendaLive);
   private readonly router = inject(Router);
+  private readonly http = inject(HttpClient);
+  private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
 
   protected readonly today = toIsoDate(new Date());
   protected readonly date = signal(this.today);
   protected readonly dateAsDate = computed(() => fromIsoDate(this.date()));
   protected readonly showCancelled = signal(false);
   protected readonly selectedId = signal<string | null>(null);
+  protected readonly acting = signal(false);
+  protected readonly actionError = signal<string | null>(null);
 
   // El interceptor agrega el token; si la API responde 401, él mismo cierra la sesión y lleva al login.
   protected readonly day = httpResource<PanelDay>(() => ({
@@ -197,6 +216,40 @@ export class AgendaPage {
 
   protected select(appointment: PanelAppointment): void {
     this.selectedId.set(appointment.id === this.selectedId() ? null : appointment.id);
+    this.actionError.set(null);
+  }
+
+  /**
+   * Si la cita ya empezó: atendida y no asistió solo se aceptan desde la hora de inicio. Es la regla de la entidad; aquí
+   * solo sirve para no ofrecer un botón que la API va a rechazar. `Date.parse` respeta el desfase que trae la hora.
+   */
+  protected hasStarted(appointment: PanelAppointment): boolean {
+    return Date.parse(appointment.start) <= this.clock();
+  }
+
+  protected async changeStatus(appointment: PanelAppointment, action: StatusAction): Promise<void> {
+    if (action === 'cancel') {
+      const confirmed = await firstValueFrom(
+        this.dialog
+          .open(CancelDialog, { data: { customerName: appointment.customerName } })
+          .afterClosed(),
+      );
+      if (!confirmed) return;
+    }
+
+    this.acting.set(true);
+    this.actionError.set(null);
+    try {
+      await firstValueFrom(
+        this.http.post(`/api/panel/appointments/${appointment.id}/${action}`, null),
+      );
+      this.day.reload();
+      this.snackBar.open(ActionDone[action], undefined, { duration: 4000 });
+    } catch (error) {
+      this.actionError.set(errorMessage(error));
+    } finally {
+      this.acting.set(false);
+    }
   }
 
   protected logout(): void {

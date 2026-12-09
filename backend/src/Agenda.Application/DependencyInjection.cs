@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<BookingService>();
         services.AddScoped<AuthService>();
         services.AddScoped<PanelQueries>();
+        services.AddScoped<PanelAppointmentActions>();
         services.AddScoped<CustomerCancellationService>();
         services.AddScoped<ReminderService>();
         return services;

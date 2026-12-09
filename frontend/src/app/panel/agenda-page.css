@@ -152,7 +152,7 @@
 }
 
 .workspace.with-detail {
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) 340px;
 }
 
 .board {
@@ -436,6 +436,48 @@
 
 .detail-list a {
   color: var(--mat-sys-primary);
+}
+
+.detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.detail-row button {
+  white-space: nowrap;
+}
+
+.attended {
+  --mat-button-filled-container-color: var(--app-success);
+}
+
+.cancel {
+  align-self: flex-start;
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+}
+
+.detail-hint {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--mat-sys-error);
 }
 
 .status {

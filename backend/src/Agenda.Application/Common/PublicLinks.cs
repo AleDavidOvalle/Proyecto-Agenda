@@ -5,6 +5,9 @@ public sealed class PublicLinks(string baseUrl)
 {
     private readonly string _baseUrl = baseUrl.TrimEnd('/');
 
+    /// <summary>La página para reservar.</summary>
+    public string Booking => $"{_baseUrl}/";
+
     public string Cancel(Guid appointmentId, string code) =>
         $"{_baseUrl}/cancelar?cita={appointmentId}&codigo={Uri.EscapeDataString(code)}";
 }
