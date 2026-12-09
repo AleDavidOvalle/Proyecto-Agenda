@@ -13,7 +13,7 @@ public class CancellationCodeTests
         var service = Service.Create("Corte", TimeSpan.FromMinutes(30), 25_000m);
         var employee = Employee.Create("Laura");
         employee.AssignService(service.Id);
-        return Appointment.Book(employee, service, Now.AddDays(1), new Customer("Ana", "ana@correo.com", "300"), Now);
+        return Appointment.Book(employee, service, Now.AddDays(3), new Customer("Ana", "ana@correo.com", "300"), Now);
     }
 
     [Fact]
@@ -21,18 +21,32 @@ public class CancellationCodeTests
     {
         var appointment = Book();
 
-        var code = appointment.IssueCancellationCode();
+        var code = appointment.IssueCancellationCode(Now);
 
-        Assert.NotEqual(code, appointment.CancellationCodeHash);
-        Assert.Equal(64, appointment.CancellationCodeHash!.Length); // SHA-256 en hexadecimal.
+        var issued = Assert.Single(appointment.CancellationCodes);
+        Assert.NotEqual(code, issued.Hash);
+        Assert.Equal(64, issued.Hash.Length); // SHA-256 en hexadecimal.
         Assert.True(appointment.MatchesCancellationCode(code));
+    }
+
+    [Fact]
+    public void TheCodesOfBothEmails_AreValid()
+    {
+        // D-16: la confirmación y el recordatorio traen cada uno su código, y los dos links funcionan.
+        var appointment = Book();
+        var fromConfirmation = appointment.IssueCancellationCode(Now);
+        var fromReminder = appointment.IssueCancellationCode(Now.AddDays(2));
+
+        Assert.NotEqual(fromConfirmation, fromReminder);
+        Assert.True(appointment.MatchesCancellationCode(fromConfirmation));
+        Assert.True(appointment.MatchesCancellationCode(fromReminder));
     }
 
     [Fact]
     public void MatchesCancellationCode_AnotherCode_IsFalse()
     {
         var appointment = Book();
-        appointment.IssueCancellationCode();
+        appointment.IssueCancellationCode(Now);
 
         Assert.False(appointment.MatchesCancellationCode(CancellationCode.Generate()));
         Assert.False(appointment.MatchesCancellationCode(""));
