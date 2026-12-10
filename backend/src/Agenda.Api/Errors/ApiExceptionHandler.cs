@@ -18,18 +18,22 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             DomainException => StatusCodes.Status400BadRequest,
             InvalidCredentialsException => StatusCodes.Status401Unauthorized,
             NotFoundException => StatusCodes.Status404NotFound,
-            SlotUnavailableException => StatusCodes.Status409Conflict,
+            SlotUnavailableException or AppointmentsInTheWayException => StatusCodes.Status409Conflict,
             _ => (int?)null,
         };
 
         if (status is null)
             return false; // Error inesperado: lo maneja el comportamiento por defecto (500, sin detalles).
 
+        var problem = new ProblemDetails { Status = status, Title = exception.Message };
+        if (exception is AppointmentsInTheWayException inTheWay)
+            problem.Extensions["appointments"] = inTheWay.Appointments; // Las citas que hay que cancelar primero.
+
         context.Response.StatusCode = status.Value;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = context,
-            ProblemDetails = new ProblemDetails { Status = status, Title = exception.Message },
+            ProblemDetails = problem,
             Exception = exception,
         });
     }
