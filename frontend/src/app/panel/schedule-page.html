@@ -1,0 +1,171 @@
+<main class="page">
+  <a mat-button routerLink="/panel/empleados" class="back"
+    ><mat-icon>arrow_back</mat-icon> Empleados</a
+  >
+
+  @if (schedule.error()) {
+    <div class="message surface-card" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No pudimos cargar el horario.</p>
+      <button mat-stroked-button (click)="schedule.reload()">Reintentar</button>
+    </div>
+  } @else if (!schedule.hasValue()) {
+    <mat-spinner diameter="40" class="spinner" />
+  } @else {
+    <header class="header">
+      <p class="eyebrow">Horario</p>
+      <h1 class="display title">{{ schedule.value().employeeName }}</h1>
+      <p class="lead">
+        Las horas en que atiende cada día, sin los descansos. Si un cambio deja por fuera citas ya
+        reservadas, primero hay que cancelarlas desde la agenda.
+      </p>
+    </header>
+
+    @if (error(); as message) {
+      <app-problem-banner [message]="message" [appointments]="inTheWay()" />
+    }
+
+    <section class="card surface-card" aria-label="Horario semanal">
+      <h2 class="card-title">Semana</h2>
+      @for (day of week(); track day.day) {
+        <div class="day" [class.off]="!day.works">
+          <mat-checkbox
+            class="day-name"
+            [checked]="day.works"
+            (change)="update(day, { works: $event.checked })"
+          >
+            {{ day.label }}
+          </mat-checkbox>
+
+          @if (day.works) {
+            <div class="hours">
+              <div class="range">
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="time">
+                  <mat-select
+                    [value]="day.start"
+                    (valueChange)="update(day, { start: $event })"
+                    [attr.aria-label]="day.label + ': desde'"
+                  >
+                    @for (time of timeOptions; track time) {
+                      <mat-option [value]="time">{{ timeLabel(time) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+                <span class="to">a</span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="time">
+                  <mat-select
+                    [value]="day.end"
+                    (valueChange)="update(day, { end: $event })"
+                    [attr.aria-label]="day.label + ': hasta'"
+                  >
+                    @for (time of timeOptions; track time) {
+                      <mat-option [value]="time">{{ timeLabel(time) }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              </div>
+
+              @for (pause of day.breaks; track $index) {
+                <div class="range break">
+                  <span class="break-label"><mat-icon>coffee</mat-icon> Descanso</span>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="time">
+                    <mat-select
+                      [value]="pause.start"
+                      (valueChange)="updateBreak(day, $index, { start: $event })"
+                      [attr.aria-label]="day.label + ': descanso desde'"
+                    >
+                      @for (time of timeOptions; track time) {
+                        <mat-option [value]="time">{{ timeLabel(time) }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <span class="to">a</span>
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="time">
+                    <mat-select
+                      [value]="pause.end"
+                      (valueChange)="updateBreak(day, $index, { end: $event })"
+                      [attr.aria-label]="day.label + ': descanso hasta'"
+                    >
+                      @for (time of timeOptions; track time) {
+                        <mat-option [value]="time">{{ timeLabel(time) }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                  <button
+                    mat-icon-button
+                    class="remove-break"
+                    (click)="removeBreak(day, $index)"
+                    [attr.aria-label]="'Quitar descanso del ' + day.label"
+                    matTooltip="Quitar descanso"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </div>
+              }
+              <button mat-button class="add-break" (click)="addBreak(day)">
+                <mat-icon>add</mat-icon> Descanso
+              </button>
+            </div>
+          } @else {
+            <span class="muted">No trabaja</span>
+          }
+        </div>
+      }
+      <div class="actions">
+        @if (changed()) {
+          <span class="muted">Hay cambios sin guardar.</span>
+          <button mat-button (click)="discard()" [disabled]="busy()">Descartar</button>
+        }
+        <button mat-flat-button class="save" (click)="save()" [disabled]="busy() || !changed()">
+          Guardar horario
+        </button>
+      </div>
+    </section>
+
+    <section class="card surface-card" aria-label="Días libres">
+      <h2 class="card-title">Días libres</h2>
+      <p class="muted">Vacaciones, citas médicas, festivos: ese día no recibe reservas.</p>
+      <div class="add-day-off">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Fecha</mat-label>
+          <input
+            matInput
+            [matDatepicker]="picker"
+            [min]="today"
+            [value]="newDayOff()"
+            (dateChange)="newDayOff.set($event.value)"
+          />
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-datepicker #picker />
+        </mat-form-field>
+        <button
+          mat-stroked-button
+          class="add-day-off-button"
+          (click)="addDayOff()"
+          [disabled]="busy() || !newDayOff()"
+        >
+          Agregar día libre
+        </button>
+      </div>
+      <ul class="days-off">
+        @for (date of schedule.value().daysOff; track date) {
+          <li class="day-off">
+            <mat-icon>event_busy</mat-icon>
+            <span>{{ fromIsoDate(date) | date: "EEEE d 'de' MMMM" }}</span>
+            <button
+              mat-icon-button
+              (click)="removeDayOff(date)"
+              [disabled]="busy()"
+              [attr.aria-label]="'Quitar el día libre del ' + date"
+              matTooltip="Quitar"
+            >
+              <mat-icon>close</mat-icon>
+            </button>
+          </li>
+        } @empty {
+          <li class="muted">No tiene días libres por delante.</li>
+        }
+      </ul>
+    </section>
+  }
+</main>

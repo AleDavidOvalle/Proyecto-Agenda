@@ -122,4 +122,22 @@ public class EmployeeTests
         Assert.Equal("Este empleado ya no atiende citas. Elige otro.",
             Assert.Throws<DomainException>(() => employee.EnsureCanServe(serviceId)).Message);
     }
+
+    [Fact]
+    public void WorksDuring_OnlyWhenTheRangeFitsTheScheduleWithoutBreaksOrDayOff()
+    {
+        var monday = new DateOnly(2026, 12, 14);
+        var employee = Employee.Create("Laura");
+        employee.SetWorkingHours(DayOfWeek.Monday, new TimeOnly(9, 0), new TimeOnly(18, 0));
+        employee.AddBreak(DayOfWeek.Monday, new TimeOnly(12, 0), new TimeOnly(13, 0));
+
+        Assert.True(employee.WorksDuring(monday, new TimeOnly(9, 0), new TimeOnly(9, 30)));
+        Assert.True(employee.WorksDuring(monday, new TimeOnly(17, 30), new TimeOnly(18, 0)));
+        Assert.False(employee.WorksDuring(monday, new TimeOnly(11, 45), new TimeOnly(12, 15))); // Pisa el descanso.
+        Assert.False(employee.WorksDuring(monday, new TimeOnly(17, 45), new TimeOnly(18, 15))); // Se sale del horario.
+        Assert.False(employee.WorksDuring(monday.AddDays(1), new TimeOnly(9, 0), new TimeOnly(9, 30))); // No trabaja.
+
+        employee.AddDayOff(monday);
+        Assert.False(employee.WorksDuring(monday, new TimeOnly(9, 0), new TimeOnly(9, 30)));
+    }
 }

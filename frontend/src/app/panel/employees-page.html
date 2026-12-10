@@ -18,22 +18,7 @@
   </header>
 
   @if (error(); as message) {
-    <div class="banner" role="alert">
-      <p class="banner-title"><mat-icon>error</mat-icon> {{ message }}</p>
-      @if (inTheWay().length > 0) {
-        <ul class="in-the-way">
-          @for (a of inTheWay(); track a.id) {
-            <li>
-              <a [routerLink]="['/panel']" [queryParams]="{ fecha: a.start.slice(0, 10) }">
-                {{ a.start | date: "EEE d 'de' MMM" : offsetOf(a.start) }} ·
-                {{ a.start | date: 'h:mm a' : offsetOf(a.start) }}
-              </a>
-              — {{ a.customerName }}, {{ a.serviceName }}
-            </li>
-          }
-        </ul>
-      }
-    </div>
+    <app-problem-banner [message]="message" [appointments]="inTheWay()" />
   }
 
   @if (employees.error() || services.error()) {
@@ -50,6 +35,7 @@
         <span>Empleado</span>
         <span>Servicios que presta</span>
         <span>Recibe reservas</span>
+        <span></span>
         <span></span>
       </div>
       @for (employee of employees.value(); track employee.id) {
@@ -73,6 +59,15 @@
           >
             {{ employee.isActive ? 'Activo' : 'Inactivo' }}
           </mat-slide-toggle>
+          <a
+            mat-icon-button
+            class="schedule"
+            [routerLink]="['/panel/empleados', employee.id, 'horario']"
+            [attr.aria-label]="'Horario de ' + employee.name"
+            matTooltip="Horario y días libres"
+          >
+            <mat-icon>schedule</mat-icon>
+          </a>
           <button
             mat-icon-button
             class="edit"

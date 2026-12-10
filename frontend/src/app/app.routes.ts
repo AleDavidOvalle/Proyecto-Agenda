@@ -38,6 +38,11 @@ export const routes: Routes = [
         title: 'Panel · Empleados',
         loadComponent: () => import('./panel/employees-page').then((m) => m.EmployeesPage),
       },
+      {
+        path: 'empleados/:id/horario',
+        title: 'Panel · Horario',
+        loadComponent: () => import('./panel/schedule-page').then((m) => m.SchedulePage),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

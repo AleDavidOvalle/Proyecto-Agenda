@@ -18,9 +18,7 @@ public sealed record SaveEmployeeCommand(string Name, IReadOnlyList<Guid> Servic
 public sealed class EmployeeAdministration(
     IEmployeeRepository employees,
     IServiceRepository services,
-    IAppointmentRepository appointments,
-    BusinessCalendar calendar,
-    TimeProvider clock)
+    PendingAppointments pendingAppointments)
 {
     public async Task<IReadOnlyList<AdminEmployeeDto>> GetAllAsync(CancellationToken cancellationToken) =>
         (await employees.GetAllAsync(cancellationToken)).Select(ToDto).ToList();
@@ -56,14 +54,12 @@ public sealed class EmployeeAdministration(
     {
         var employee = await FindAsync(id, cancellationToken);
 
-        var now = clock.GetUtcNow().UtcDateTime;
-        var pending = await appointments.GetConfirmedForEmployeeFromAsync(employee.Id, now, cancellationToken);
+        var pending = await pendingAppointments.GetAsync(employee.Id, cancellationToken);
         if (pending.Count > 0)
         {
-            var count = pending.Count == 1 ? "1 cita confirmada" : $"{pending.Count} citas confirmadas";
             throw new AppointmentsInTheWayException(
-                $"{employee.Name} tiene {count} por delante. Cancélalas primero desde la agenda.",
-                await DescribeAsync(pending, cancellationToken));
+                $"{employee.Name} tiene {PendingAppointments.Count(pending.Count)} por delante. Cancélalas primero desde la agenda.",
+                await pendingAppointments.DescribeAsync(pending, cancellationToken));
         }
 
         employee.Deactivate();
@@ -82,17 +78,6 @@ public sealed class EmployeeAdministration(
             employee.UnassignService(serviceId);
         foreach (var serviceId in wanted)
             employee.AssignService(serviceId);
-    }
-
-    private async Task<IReadOnlyList<AppointmentInTheWayDto>> DescribeAsync(
-        IReadOnlyList<Domain.Appointments.Appointment> pending, CancellationToken cancellationToken)
-    {
-        var names = (await services.GetByIdsAsync(pending.Select(a => a.ServiceId).Distinct().ToList(), cancellationToken))
-            .ToDictionary(s => s.Id, s => s.Name);
-        return pending
-            .Select(a => new AppointmentInTheWayDto(
-                a.Id, calendar.ToLocal(a.StartUtc), calendar.ToLocal(a.EndUtc), names[a.ServiceId], a.Customer.Name))
-            .ToList();
     }
 
     private async Task<Employee> FindAsync(Guid id, CancellationToken cancellationToken) =>

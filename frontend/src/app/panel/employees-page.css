@@ -24,39 +24,6 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
-.banner {
-  margin-bottom: 16px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  color: var(--mat-sys-on-error-container);
-  background: var(--mat-sys-error-container);
-}
-
-.banner-title {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-}
-
-.banner-title mat-icon {
-  flex: none;
-}
-
-.in-the-way {
-  margin: 8px 0 0;
-  padding-left: 40px;
-}
-
-.in-the-way li + li {
-  margin-top: 4px;
-}
-
-.in-the-way a {
-  font-weight: 500;
-  color: inherit;
-}
-
 .message {
   display: flex;
   align-items: center;
@@ -79,7 +46,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) 150px 48px;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) 150px 48px 48px;
   align-items: center;
   gap: 16px;
   padding: 12px 20px;
@@ -183,6 +150,12 @@
     grid-row: 3;
     grid-column: 1;
     justify-self: start;
+  }
+
+  .schedule {
+    grid-row: 3;
+    grid-column: 2;
+    justify-self: end;
   }
 
   .edit {
