@@ -232,6 +232,13 @@ servicio a un empleado se trata igual que desactivar un servicio: sus citas ya r
 recibir reservas nuevas de ese servicio. Si alguien con la página abierta elige a un empleado que ya no atiende, la
 API responde 400 con el motivo real (`Employee.EnsureCanServe`), no "no hay turnos" ni un 409.
 
+En el horario, la semana llega completa y Application la aplica sobre la entidad: quita el horario de los 7 días y
+vuelve a poner cada día con sus descansos. Si una regla falla a mitad de camino, no se guarda nada, porque el cambio
+solo vive en memoria hasta el `SaveChanges`. Para el 409 se comparan las citas que cabían antes del cambio con las que
+caben después: una cita que ya estaba por fuera (por ejemplo, de datos viejos) no bloquea un cambio que no tiene que
+ver con ella. No se puede dar un día libre en una fecha pasada; quitar un día libre nunca bloquea, porque solo agrega
+horas. Si se agrega un día libre con cambios de la semana sin guardar, la pantalla los conserva.
+
 No hay roles: cualquier usuario del panel puede configurar. Si dos personas editan lo mismo a la vez, se guarda lo
 último. Las dos cosas quedan como mejoras futuras.
 
