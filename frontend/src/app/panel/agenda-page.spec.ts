@@ -104,6 +104,17 @@ describe('AgendaPage', () => {
 
   afterEach(() => http.verify());
 
+  it('se abre en el día que llega en ?fecha=', async () => {
+    await load(fullDay());
+
+    fixture.componentRef.setInput('fecha', '2026-12-24');
+    TestBed.tick();
+
+    expect(http.expectOne((r) => r.url === '/api/panel/agenda').request.params.get('date')).toBe(
+      '2026-12-24',
+    );
+  });
+
   describe('vista de día', () => {
     beforeEach(() => load(fullDay()));
 

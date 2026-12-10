@@ -13,6 +13,29 @@ export interface AdminService extends Service {
   isActive: boolean;
 }
 
+/** Un empleado como lo ve el panel: también los inactivos, con los servicios que presta. */
+export interface AdminEmployee {
+  id: string;
+  name: string;
+  isActive: boolean;
+  serviceIds: string[];
+}
+
+/** Lo que se envía para crear o editar un empleado. */
+export interface SaveEmployee {
+  name: string;
+  serviceIds: string[];
+}
+
+/** Una cita confirmada que impide un cambio (409, D-21): hay que cancelarla primero. */
+export interface AppointmentInTheWay {
+  id: string;
+  start: string;
+  end: string;
+  serviceName: string;
+  customerName: string;
+}
+
 /** Lo que se envía para crear o editar un servicio. */
 export interface SaveService {
   name: string;

@@ -113,8 +113,6 @@ describe('ServicesPage', () => {
         { status: 400, statusText: 'Bad Request' },
       );
     await afterTheRequest();
-    http.expectOne('/api/panel/services').flush(services());
-    await fixture.whenStable();
 
     expect(element().querySelector('.banner')?.textContent).toContain(
       'El servicio necesita un nombre.',

@@ -54,6 +54,15 @@ public sealed class Employee : Entity
 
     public bool OffersService(Guid serviceId) => _serviceIds.Contains(serviceId);
 
+    /// <summary>Solo un empleado activo y que presta el servicio puede recibir una reserva de ese servicio.</summary>
+    public void EnsureCanServe(Guid serviceId)
+    {
+        if (!IsActive)
+            throw new DomainException("Este empleado ya no atiende citas. Elige otro.");
+        if (!OffersService(serviceId))
+            throw new DomainException("El empleado no presta este servicio.");
+    }
+
     public void SetWorkingHours(DayOfWeek day, TimeOnly start, TimeOnly end)
     {
         var hours = new TimeRange(start, end);

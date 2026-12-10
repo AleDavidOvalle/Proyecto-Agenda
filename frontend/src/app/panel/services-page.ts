@@ -5,7 +5,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { firstValueFrom } from 'rxjs';
@@ -62,8 +62,9 @@ export class ServicesPage {
     }
   }
 
-  protected async setActive(service: AdminService, active: boolean): Promise<void> {
-    await this.run(
+  protected async setActive(service: AdminService, change: MatSlideToggleChange): Promise<void> {
+    const active = change.checked;
+    const saved = await this.run(
       service.id,
       () =>
         this.http.post(
@@ -74,26 +75,30 @@ export class ServicesPage {
         ? `"${service.name}" se vuelve a ofrecer.`
         : `"${service.name}" ya no se ofrece. Las citas reservadas siguen igual.`,
     );
+    // Si la API no lo aceptó, el dato no cambió y la lista recargada no movería el interruptor: se devuelve a mano.
+    if (!saved) change.source.checked = !active;
   }
 
   private ask(service: AdminService | null): Promise<SaveService | undefined> {
     return firstValueFrom(this.dialog.open(ServiceDialog, { data: service }).afterClosed());
   }
 
+  /** Envía el cambio y recarga la lista. Devuelve si se guardó. */
   private async run(
     id: string | null,
     request: () => ReturnType<HttpClient['post']>,
     done: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     this.busyId.set(id ?? 'new');
     this.error.set(null);
     try {
       await firstValueFrom(request());
       this.services.reload();
       this.snackBar.open(done, undefined, { duration: 4000 });
+      return true;
     } catch (error) {
       this.error.set(errorMessage(error));
-      this.services.reload(); // Por si el interruptor quedó en un estado que la API no aceptó.
+      return false;
     } finally {
       this.busyId.set(null);
     }

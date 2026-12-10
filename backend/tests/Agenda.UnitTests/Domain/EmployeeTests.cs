@@ -106,4 +106,20 @@ public class EmployeeTests
         Assert.Single(employee.ServiceIds);
         Assert.True(employee.OffersService(serviceId));
     }
+
+    [Fact]
+    public void EnsureCanServe_RequiresAnActiveEmployeeWhoOffersTheService()
+    {
+        var serviceId = Guid.NewGuid();
+        var employee = Employee.Create("Laura");
+        Assert.Equal("El empleado no presta este servicio.",
+            Assert.Throws<DomainException>(() => employee.EnsureCanServe(serviceId)).Message);
+
+        employee.AssignService(serviceId);
+        employee.EnsureCanServe(serviceId);
+
+        employee.Deactivate();
+        Assert.Equal("Este empleado ya no atiende citas. Elige otro.",
+            Assert.Throws<DomainException>(() => employee.EnsureCanServe(serviceId)).Message);
+    }
 }

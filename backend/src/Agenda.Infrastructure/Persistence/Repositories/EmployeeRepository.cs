@@ -12,6 +12,13 @@ internal sealed class EmployeeRepository(AgendaDbContext db) : IEmployeeReposito
     public async Task<IReadOnlyList<Employee>> GetActiveAsync(CancellationToken cancellationToken) =>
         await db.Employees.Where(e => e.IsActive).OrderBy(e => e.Name).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Employee>> GetAllAsync(CancellationToken cancellationToken) =>
+        await db.Employees.OrderBy(e => e.Name).ToListAsync(cancellationToken);
+
+    public void Add(Employee employee) => db.Employees.Add(employee);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+
     // ServiceIds se guarda como JSON; EF Core traduce el Contains a OPENJSON en SQL Server.
     public async Task<IReadOnlyList<Employee>> GetActiveOfferingAsync(Guid serviceId, CancellationToken cancellationToken) =>
         await db.Employees
