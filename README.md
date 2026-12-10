@@ -32,6 +32,8 @@ base real.
 - Administra sus empleados: crea, renombra, elige qué servicios presta cada uno y los activa o desactiva. Un empleado
   con citas confirmadas por delante no se puede desactivar: el panel las lista, con un link a su día en la agenda,
   para cancelarlas primero.
+- Configura el horario de cada empleado: las horas de cada día de la semana, sus descansos y sus días libres. Si un
+  cambio deja por fuera citas ya reservadas, no se guarda y el panel las lista para cancelarlas primero.
 
 | Reserva | Confirmación |
 | --- | --- |
@@ -178,6 +180,9 @@ cd frontend && npm test       # 51 pruebas
 | `GET /api/panel/employees` | 🔒 Todos los empleados, también los inactivos, con los servicios que presta cada uno |
 | `POST /api/panel/employees` · `PUT /api/panel/employees/{id}` | 🔒 Crea o edita un empleado: nombre y servicios |
 | `POST /api/panel/employees/{id}/activate` · `/deactivate` | 🔒 Desactivar responde 409 con la lista si tiene citas confirmadas por delante |
+| `GET /api/panel/employees/{id}/schedule` | 🔒 Su horario semanal con descansos y sus días libres de hoy en adelante |
+| `PUT /api/panel/employees/{id}/schedule` | 🔒 Reemplaza la semana completa; 409 con la lista si deja citas por fuera |
+| `POST` · `DELETE /api/panel/employees/{id}/days-off/{fecha}` | 🔒 Agrega o quita un día libre; agregarlo responde 409 si ese día tiene citas |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -197,9 +202,8 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Configurar los horarios desde el panel** (en curso, D-21). Los servicios y los empleados ya se administran desde
-  el panel. Los horarios, descansos y días libres ya existen en el dominio, con sus reglas y pruebas, pero hoy solo
-  se cargan con los datos de ejemplo.
+- **Roles en el panel:** cualquier usuario puede configurar el negocio, y si dos personas editan lo mismo a la vez se
+  guarda lo último (D-21).
 - **Vista de semana** en el panel; hoy se ve un día a la vez.
 - **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
