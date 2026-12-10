@@ -40,7 +40,7 @@ import { AuthSession } from '../core/auth/auth-session';
             [routerLink]="link.path"
             routerLinkActive
             #active="routerLinkActive"
-            [routerLinkActiveOptions]="activeOptions"
+            [routerLinkActiveOptions]="link.exact ? exactly : withChildren"
             [active]="active.isActive"
           >
             <mat-icon>{{ link.icon }}</mat-icon> {{ link.label }}
@@ -115,17 +115,19 @@ export class PanelShell {
   private readonly router = inject(Router);
 
   /** La pestaña se marca por la ruta, aunque traiga parámetros (por ejemplo, la agenda con ?fecha=). */
-  protected readonly activeOptions: IsActiveMatchOptions = {
+  protected readonly exactly: IsActiveMatchOptions = {
     paths: 'exact',
     queryParams: 'ignored',
     matrixParams: 'ignored',
     fragment: 'ignored',
   };
+  /** Empleados sigue marcada en el horario de un empleado (/panel/empleados/…/horario). */
+  protected readonly withChildren: IsActiveMatchOptions = { ...this.exactly, paths: 'subset' };
 
   protected readonly links = [
-    { path: '/panel', label: 'Agenda', icon: 'calendar_month' },
-    { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut' },
-    { path: '/panel/empleados', label: 'Empleados', icon: 'group' },
+    { path: '/panel', label: 'Agenda', icon: 'calendar_month', exact: true },
+    { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut', exact: false },
+    { path: '/panel/empleados', label: 'Empleados', icon: 'group', exact: false },
   ];
 
   protected logout(): void {

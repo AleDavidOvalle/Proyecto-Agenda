@@ -36,6 +36,22 @@ export interface AppointmentInTheWay {
   customerName: string;
 }
 
+/** Un día de la semana en que el empleado trabaja. `day`: 0 = domingo … 6 = sábado. Horas "09:00:00". */
+export interface WorkingDay {
+  day: number;
+  start: string;
+  end: string;
+  breaks: TimeRange[];
+}
+
+/** El horario de un empleado: los días que trabaja y sus días libres de hoy en adelante ("2026-12-24"). */
+export interface EmployeeSchedule {
+  employeeId: string;
+  employeeName: string;
+  days: WorkingDay[];
+  daysOff: string[];
+}
+
 /** Lo que se envía para crear o editar un servicio. */
 export interface SaveService {
   name: string;

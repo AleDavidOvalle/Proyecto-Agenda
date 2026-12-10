@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,20 +10,20 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, Observable } from 'rxjs';
 import { AdminEmployee, AdminService, AppointmentInTheWay, SaveEmployee } from '../core/api-models';
-import { offsetOf } from '../core/business-time';
 import { appointmentsInTheWay, errorMessage } from '../core/problem-details';
 import { EmployeeDialog, EmployeeDialogData } from './employee-dialog';
+import { ProblemBanner } from './problem-banner';
 
 /** Los empleados del negocio (D-21): crear, renombrar, elegir sus servicios, activar y desactivar. Nada se borra. */
 @Component({
   selector: 'app-employees-page',
   imports: [
-    DatePipe,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    ProblemBanner,
     RouterLink,
   ],
   templateUrl: './employees-page.html',
@@ -48,7 +47,6 @@ export class EmployeesPage {
   protected readonly error = signal<string | null>(null);
   /** Las citas que impiden el último cambio: hay que cancelarlas desde la agenda. */
   protected readonly inTheWay = signal<AppointmentInTheWay[]>([]);
-  protected readonly offsetOf = offsetOf;
 
   protected initials(name: string): string {
     return name
