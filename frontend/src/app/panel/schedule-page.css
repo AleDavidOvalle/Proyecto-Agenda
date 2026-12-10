@@ -1,0 +1,175 @@
+.page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 24px 48px;
+}
+
+.back {
+  margin-left: -12px;
+}
+
+.header {
+  margin: 8px 0 20px;
+}
+
+.title {
+  margin: 4px 0 6px;
+  font-size: 34px;
+}
+
+.lead {
+  margin: 0;
+  max-width: 600px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.message p {
+  flex: 1;
+  margin: 0;
+}
+
+.spinner {
+  margin: 64px auto;
+}
+
+.card {
+  margin-bottom: 20px;
+  padding: 20px 24px;
+}
+
+.card-title {
+  margin: 0 0 8px;
+  font: var(--mat-sys-title-medium);
+}
+
+.day {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--app-border);
+}
+
+.day.off .day-name {
+  opacity: 0.7;
+}
+
+.day > .muted {
+  padding-top: 10px;
+}
+
+.hours {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.time {
+  width: 112px;
+}
+
+.to,
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.break-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 112px;
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.break-label mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.add-break {
+  margin-left: -8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.add-day-off {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.days-off {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-off {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--app-border);
+}
+
+.day-off span {
+  flex: 1;
+}
+
+.day-off span::first-letter {
+  text-transform: uppercase;
+}
+
+.day-off mat-icon:first-child {
+  color: var(--mat-sys-primary);
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 12px 12px 40px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .day > .muted {
+    padding: 0 0 0 40px;
+  }
+
+  .break-label {
+    width: 100%;
+  }
+}

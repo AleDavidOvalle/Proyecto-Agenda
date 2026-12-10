@@ -106,6 +106,13 @@ public sealed class Employee : Entity
     public void RemoveDayOff(DateOnly date) => _daysOff.Remove(date);
 
     /// <summary>
+    /// Si el rango cabe completo en el horario de esa fecha (sin descansos ni día libre). Un rango que pasa de la
+    /// medianoche (<paramref name="end"/> antes que <paramref name="start"/>) nunca cabe.
+    /// </summary>
+    public bool WorksDuring(DateOnly date, TimeOnly start, TimeOnly end) =>
+        start < end && GetWorkingIntervals(date).Any(i => i.Start <= start && end <= i.End);
+
+    /// <summary>
     /// Los rangos en que el empleado atiende esa fecha: su horario menos los descansos y los días libres
     /// (primera parte de la regla 1). Todavía no descuenta las citas.
     /// </summary>
