@@ -1,3 +1,4 @@
+using Agenda.Api.Auth;
 using Agenda.Application.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,9 +7,10 @@ namespace Agenda.Api.Controllers;
 
 /// <summary>El negocio administra sus servicios (D-21). Nada se borra: un servicio se desactiva.</summary>
 [ApiController]
-[Authorize]
+[Authorize(Policy = PanelPolicies.OwnerOnly)] // Solo el dueño configura el negocio (D-25).
 [Route("api/panel/services")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
 public sealed class PanelServicesController(ServiceAdministration administration) : ControllerBase
 {
     /// <summary>Todos los servicios, también los inactivos.</summary>

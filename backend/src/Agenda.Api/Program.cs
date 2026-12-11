@@ -1,9 +1,11 @@
+using Agenda.Api.Auth;
 using Agenda.Api.Errors;
 using Agenda.Api.OpenApi;
 using Agenda.Api.Realtime;
 using Agenda.Application;
 using Agenda.Application.Abstractions;
 using Agenda.Application.Common;
+using Agenda.Domain.Staff;
 using Agenda.Infrastructure;
 using Agenda.Infrastructure.Auth;
 using Agenda.Infrastructure.Email;
@@ -51,7 +53,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             },
         };
     });
-builder.Services.AddAuthorization();
+// D-25: [Authorize] solo pide la sesión; la configuración del negocio pide además el rol de dueño.
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(PanelPolicies.OwnerOnly, policy => policy.RequireClaim(PanelClaims.Role, nameof(StaffRole.Owner)));
 
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
@@ -66,6 +70,10 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
     // Un 401 sin excepción es el de [Authorize] (no hay token, o es inválido o está vencido): también en español.
     if (context.ProblemDetails.Status == StatusCodes.Status401Unauthorized && context.Exception is null)
         context.ProblemDetails.Title = "Necesitas iniciar sesión.";
+
+    // Y el 403 de una política: hay sesión, pero el rol no alcanza (D-25).
+    if (context.ProblemDetails.Status == StatusCodes.Status403Forbidden && context.Exception is null)
+        context.ProblemDetails.Title = "Tu usuario no tiene permiso para esto. Pídeselo al dueño del negocio.";
 });
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 

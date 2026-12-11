@@ -28,6 +28,7 @@ describe('AuthSession', () => {
       accessToken: 'token-1',
       expiresAt: inHours(8),
       name: 'Administrador',
+      role: 'Owner',
     } satisfies LoginResult);
     await login;
 
@@ -39,7 +40,7 @@ describe('AuthSession', () => {
   it('sigue con la sesión después de recargar la página', () => {
     sessionStorage.setItem(
       'agenda.session',
-      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana' }),
+      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana', role: 'Owner' }),
     );
 
     // Un servicio nuevo es lo mismo que abrir la aplicación otra vez.
@@ -49,12 +50,42 @@ describe('AuthSession', () => {
   it('un token vencido no cuenta como sesión, y se borra', () => {
     sessionStorage.setItem(
       'agenda.session',
-      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(-1), name: 'Ana' }),
+      JSON.stringify({
+        accessToken: 'token-1',
+        expiresAt: inHours(-1),
+        name: 'Ana',
+        role: 'Owner',
+      }),
     );
     const session = TestBed.inject(AuthSession);
 
     expect(session.isAuthenticated()).toBe(false);
     expect(sessionStorage.getItem('agenda.session')).toBeNull();
+  });
+
+  it('una sesión guardada antes de los roles (D-25) pide iniciar sesión otra vez', () => {
+    sessionStorage.setItem(
+      'agenda.session',
+      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana' }),
+    );
+
+    expect(TestBed.inject(AuthSession).isAuthenticated()).toBe(false);
+  });
+
+  it('el rol dice si puede abrir la configuración', () => {
+    sessionStorage.setItem(
+      'agenda.session',
+      JSON.stringify({
+        accessToken: 'token-1',
+        expiresAt: inHours(1),
+        name: 'Sofía',
+        role: 'Staff',
+      }),
+    );
+    const session = TestBed.inject(AuthSession);
+
+    expect(session.isOwner()).toBe(false);
+    expect(session.roleLabel()).toBe('Personal');
   });
 
   it('un valor dañado en sessionStorage equivale a no tener sesión', () => {
@@ -66,7 +97,7 @@ describe('AuthSession', () => {
   it('cerrar sesión borra el token', () => {
     sessionStorage.setItem(
       'agenda.session',
-      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana' }),
+      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana', role: 'Owner' }),
     );
     const session = TestBed.inject(AuthSession);
 
