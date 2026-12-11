@@ -14,6 +14,7 @@ internal sealed class StaffUserConfiguration : IEntityTypeConfiguration<StaffUse
         builder.Property(u => u.Email).HasMaxLength(254).IsRequired();
         builder.Property(u => u.Name).HasMaxLength(100).IsRequired();
         builder.Property(u => u.PasswordHash).HasMaxLength(200).IsRequired();
+        builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
 
         // Dos usuarios no pueden tener el mismo correo; también es el índice que usa el login para buscar.
         builder.HasIndex(u => u.Email).IsUnique();

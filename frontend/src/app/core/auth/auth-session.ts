@@ -2,12 +2,18 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+/** Los roles del panel (D-25): el dueño configura el negocio; el personal usa la agenda. */
+export type PanelRole = 'Owner' | 'Staff';
+
+const RoleLabels: Record<PanelRole, string> = { Owner: 'Dueño', Staff: 'Personal' };
+
 /** Lo que devuelve POST /api/auth/login. */
 export interface LoginResult {
   accessToken: string;
   /** Cuándo vence el token (8 horas, D-10). */
   expiresAt: string;
   name: string;
+  role: PanelRole;
 }
 
 const StorageKey = 'agenda.session';
@@ -23,6 +29,18 @@ export class AuthSession {
 
   /** El nombre de quien inició sesión, para mostrarlo en el panel. */
   readonly userName = () => this.session()?.name ?? '';
+
+  /** "Dueño" o "Personal", para mostrarlo junto al nombre. */
+  readonly roleLabel = () => {
+    const role = this.session()?.role;
+    return role ? RoleLabels[role] : '';
+  };
+
+  /**
+   * Si puede abrir la configuración del negocio. Solo sirve para no mostrar lo que no puede usar: quien decide es la
+   * API, que responde 403 al personal (D-25).
+   */
+  readonly isOwner = () => this.session()?.role === 'Owner';
 
   async login(email: string, password: string): Promise<void> {
     const result = await firstValueFrom(
@@ -59,7 +77,9 @@ export class AuthSession {
 function readStoredSession(): LoginResult | null {
   try {
     const stored = sessionStorage.getItem(StorageKey);
-    return stored ? (JSON.parse(stored) as LoginResult) : null;
+    const session = stored ? (JSON.parse(stored) as Partial<LoginResult>) : null;
+    // Una sesión guardada antes de D-25 no trae rol: se pide iniciar sesión otra vez, en vez de adivinarlo.
+    return session?.accessToken && session.role ? (session as LoginResult) : null;
   } catch {
     return null; // Un valor dañado equivale a no tener sesión.
   }

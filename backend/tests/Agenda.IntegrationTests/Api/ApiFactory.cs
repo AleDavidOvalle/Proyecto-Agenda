@@ -35,12 +35,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 
-    /// <summary>Crea un usuario del panel con un correo único, inicia sesión con él y devuelve el token.</summary>
-    public async Task<string> LoginAsNewPanelUserAsync(string name = "Ana")
+    /// <summary>
+    /// Crea un usuario del panel con un correo único, inicia sesión con él y devuelve el token. Por defecto es dueño,
+    /// para que pueda usar todo el panel (D-25).
+    /// </summary>
+    public async Task<string> LoginAsNewPanelUserAsync(string name = "Ana", StaffRole role = StaffRole.Owner)
     {
         const string password = "Secreta123!";
         var hasher = Services.GetRequiredService<IPasswordHasher>();
-        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", name, hasher.Hash(password));
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", name, hasher.Hash(password), role);
         await using (var db = CreateDbContext())
         {
             db.Add(user);

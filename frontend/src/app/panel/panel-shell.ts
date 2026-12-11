@@ -1,4 +1,4 @@
-import { Component, inject, Signal } from '@angular/core';
+import { Component, computed, inject, Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -35,7 +35,7 @@ import { AuthSession } from '../core/auth/auth-session';
         class="tabs"
         aria-label="Secciones del panel"
       >
-        @for (link of links; track link.path) {
+        @for (link of visibleLinks(); track link.path) {
           <a
             mat-tab-link
             [routerLink]="link.path"
@@ -49,7 +49,12 @@ import { AuthSession } from '../core/auth/auth-session';
         }
       </nav>
       <div class="account">
-        <span class="user">{{ session.userName() }}</span>
+        <span class="user">
+          {{ session.userName() }}
+          @if (session.roleLabel(); as role) {
+            <span class="role">· {{ role }}</span>
+          }
+        </span>
         <button
           mat-icon-button
           (click)="logout()"
@@ -94,6 +99,10 @@ import { AuthSession } from '../core/auth/auth-session';
       color: var(--mat-sys-on-surface-variant);
     }
 
+    .role {
+      font: var(--mat-sys-label-medium);
+    }
+
     @media (max-width: 600px) {
       .bar {
         padding: 0 8px;
@@ -133,6 +142,8 @@ export class PanelShell {
     icon: string;
     exact: boolean;
     alsoActive?: Signal<boolean>;
+    /** Solo para el dueño (D-25). */
+    ownerOnly?: boolean;
   }[] = [
     {
       path: '/panel',
@@ -141,9 +152,20 @@ export class PanelShell {
       exact: true,
       alsoActive: this.weekActive,
     },
-    { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut', exact: false },
-    { path: '/panel/empleados', label: 'Empleados', icon: 'group', exact: false },
+    {
+      path: '/panel/servicios',
+      label: 'Servicios',
+      icon: 'content_cut',
+      exact: false,
+      ownerOnly: true,
+    },
+    { path: '/panel/empleados', label: 'Empleados', icon: 'group', exact: false, ownerOnly: true },
   ];
+
+  /** El personal solo ve la agenda: las secciones de configuración no se muestran (D-25). */
+  protected readonly visibleLinks = computed(() =>
+    this.links.filter((link) => !link.ownerOnly || this.session.isOwner()),
+  );
 
   protected logout(): void {
     this.session.logout();

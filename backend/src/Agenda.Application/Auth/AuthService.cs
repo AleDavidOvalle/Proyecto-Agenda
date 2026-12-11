@@ -7,7 +7,9 @@ namespace Agenda.Application.Auth;
 
 public sealed record LoginCommand(string Email, string Password);
 
-public sealed record LoginResultDto(string AccessToken, DateTimeOffset ExpiresAt, string Name);
+/// <param name="Role">"Owner" o "Staff" (D-25): el panel lo usa para mostrar solo las secciones que el usuario puede
+/// abrir. Quien decide es la API, con el rol que va en el token.</param>
+public sealed record LoginResultDto(string AccessToken, DateTimeOffset ExpiresAt, string Name, string Role);
 
 public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens)
 {
@@ -31,6 +33,6 @@ public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hash
             throw new InvalidCredentialsException();
 
         var token = tokens.Issue(user);
-        return new LoginResultDto(token.Token, token.ExpiresAt, user.Name);
+        return new LoginResultDto(token.Token, token.ExpiresAt, user.Name, user.Role.ToString());
     }
 }

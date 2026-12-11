@@ -1,3 +1,4 @@
+using Agenda.Api.Auth;
 using Agenda.Application.Configuration;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,9 +10,10 @@ namespace Agenda.Api.Controllers;
 /// 409 con la lista, para cancelarlas primero.
 /// </summary>
 [ApiController]
-[Authorize]
+[Authorize(Policy = PanelPolicies.OwnerOnly)] // Solo el dueño configura el negocio (D-25).
 [Route("api/panel/employees/{employeeId:guid}")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
 public sealed class PanelEmployeeScheduleController(EmployeeScheduleAdministration administration) : ControllerBase
 {

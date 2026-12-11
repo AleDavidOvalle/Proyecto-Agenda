@@ -31,7 +31,7 @@ public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private async Task<StaffUser> SeedUserAsync(bool active = true)
     {
         var hasher = factory.Services.GetRequiredService<IPasswordHasher>();
-        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", "Ana", hasher.Hash(Password));
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", "Ana", hasher.Hash(Password), StaffRole.Owner);
         if (!active)
             user.Deactivate();
 

@@ -17,9 +17,9 @@ public class AuthServiceTests
 
     public AuthServiceTests() => _auth = new AuthService(_users, new FakeHasher(), new FakeTokens());
 
-    private StaffUser AddUser(string email = "ana@barberia.com")
+    private StaffUser AddUser(string email = "ana@barberia.com", StaffRole role = StaffRole.Owner)
     {
-        var user = StaffUser.Create(email, "Ana", FakeHasher.HashOf(Password));
+        var user = StaffUser.Create(email, "Ana", FakeHasher.HashOf(Password), role);
         _users.Items.Add(user);
         return user;
     }
@@ -33,6 +33,17 @@ public class AuthServiceTests
 
         Assert.Equal($"token-de-{user.Id}", result.AccessToken);
         Assert.Equal("Ana", result.Name);
+        Assert.Equal("Owner", result.Role);
+    }
+
+    [Fact]
+    public async Task Login_StaffUser_ReturnsItsRole()
+    {
+        AddUser(role: StaffRole.Staff);
+
+        var result = await _auth.LoginAsync(new LoginCommand("ana@barberia.com", Password), default);
+
+        Assert.Equal("Staff", result.Role);
     }
 
     [Fact]
