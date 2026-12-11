@@ -242,3 +242,23 @@ horas. Si se agrega un día libre con cambios de la semana sin guardar, la panta
 No hay roles: cualquier usuario del panel puede configurar. Si dos personas editan lo mismo a la vez, se guarda lo
 último. Las dos cosas quedan como mejoras futuras.
 
+## D-22 · La agenda de la semana muestra a un empleado a la vez
+El panel tiene una vista de semana además de la del día, en la misma pestaña Agenda: un selector Día/Semana cambia de
+una a otra sin perder la fecha (`/panel?fecha=…` y `/panel/semana?fecha=…`). La semana va de lunes a domingo, como se
+cuenta en Colombia, y la API la calcula a partir de cualquier día (`BusinessCalendar.WeekStartOf`): el panel pide
+`GET /api/panel/agenda/week?date=…` y no tiene que saber dónde empieza.
+
+Se muestra un empleado a la vez, con una columna por día, su horario sombreado y sus días libres. Como la base no deja
+que un empleado tenga dos citas a la vez (regla 1), los bloques nunca se pisan y cada uno se lee completo. Se descartó
+mostrar a todos los empleados juntos, con un color por empleado: con tres o más, las citas que coinciden quedan
+angostas y hay que pasar el mouse para leerlas. Es lo mismo que hacen las apps de reservas para barberías y
+peluquerías.
+
+La API devuelve la semana de todos los empleados en una sola respuesta, igual que la del día: cada empleado con su
+horario de cada día (sin descansos ni días libres) y todas las citas de la semana. Cambiar de empleado no vuelve a
+pedir nada, y un aviso de SignalR (D-13) de cualquier día de esa semana la vuelve a pedir completa. Los límites de la
+semana se calculan en la zona del negocio: una cita del domingo a las 7:30 p. m. en Bogotá ya es lunes en UTC, pero
+sigue siendo de esa semana. Un empleado inactivo que tenía citas esa semana sigue apareciendo, sin horario.
+
+El detalle de la cita (con los cambios de estado de D-20) y el indicador "En vivo" pasaron a ser componentes propios,
+para que las dos vistas usen los mismos.
