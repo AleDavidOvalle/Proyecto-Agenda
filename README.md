@@ -3,10 +3,10 @@
 [![CI](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml/badge.svg)](https://github.com/AleDavidOvalle/Proyecto-Agenda/actions/workflows/ci.yml)
 
 Sistema de citas para negocios pequeños. El cliente entra a una página pública, elige servicio, quién lo atiende y
-la hora, y reserva sin crear cuenta. El negocio ve su agenda del día en un panel que se actualiza solo cuando entra
-una cita. El ejemplo es una barbería, "Barbería La Navaja".
+la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
+entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 184 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 260 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -24,6 +24,8 @@ base real.
 **El negocio** (panel con login)
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente.
+- Ve la semana de un empleado a la vez, de lunes a domingo: su horario y sus días libres, sus citas y cuántas tiene.
+  Cada día lleva a su vista de día.
 - La agenda se actualiza sola cuando un cliente reserva o cancela (SignalR).
 - Marca una cita como atendida o como "no asistió", o la cancela. Si la cancela, el turno se libera y al cliente le
   llega un correo.
@@ -98,7 +100,7 @@ backend/
     Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
     Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (51 pruebas con Vitest)
+frontend/                   Angular: página de reservas y panel del negocio (90 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -153,7 +155,7 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 133 pruebas; las de integración necesitan Docker encendido
+cd backend && dotnet test     # 170 pruebas; las de integración necesitan Docker encendido
 cd frontend && npm test       # 51 pruebas
 ```
 
@@ -170,6 +172,7 @@ cd frontend && npm test       # 51 pruebas
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
 | `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario y las citas con los datos de contacto |
+| `GET /api/panel/agenda/week?date=2026-12-10` | 🔒 La semana de ese día, de lunes a domingo: el horario de cada empleado por día y las citas |
 | `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/no-show` | 🔒 El cliente no vino (desde la hora de inicio) |
 | `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
@@ -204,7 +207,6 @@ El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesita
 
 - **Roles en el panel:** cualquier usuario puede configurar el negocio, y si dos personas editan lo mismo a la vez se
   guarda lo último (D-21).
-- **Vista de semana** en el panel; hoy se ve un día a la vez.
 - **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
