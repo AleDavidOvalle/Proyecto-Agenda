@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 303 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 344 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -24,6 +24,9 @@ base real.
 **El negocio** (panel con login)
 - Tiene dos roles: el dueño usa todo el panel y el personal solo la agenda (ver la del día y la semana y cambiar el
   estado de las citas). Al personal no le aparecen las secciones de configuración, y la API le responde 403 si las pide.
+- El dueño administra los usuarios del panel: los crea con una contraseña inicial, les cambia el rol o la contraseña y
+  los desactiva. Un usuario desactivado pierde la sesión que tenía abierta en su siguiente clic, y un cambio de rol
+  vale desde ese momento, sin esperar a que venza el token.
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
   reservó, quién le cambió el estado y cuándo.
@@ -111,7 +114,7 @@ backend/
     Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
     Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (99 pruebas con Vitest)
+frontend/                   Angular: página de reservas y panel del negocio (106 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -166,8 +169,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 204 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 99 pruebas
+cd backend && dotnet test     # 238 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 106 pruebas
 ```
 
 ## API
@@ -197,6 +200,10 @@ cd frontend && npm test       # 99 pruebas
 | `GET /api/panel/employees/{id}/schedule` | 🔒 Su horario semanal con descansos y sus días libres de hoy en adelante |
 | `PUT /api/panel/employees/{id}/schedule` | 🔒 Reemplaza la semana completa; 409 con la lista si deja citas por fuera |
 | `POST` · `DELETE /api/panel/employees/{id}/days-off/{fecha}` | 🔒 Agrega o quita un día libre; agregarlo responde 409 si ese día tiene citas |
+| `GET /api/panel/users` | 🔒 Todos los usuarios del panel, también los inactivos |
+| `POST /api/panel/users` · `PUT /api/panel/users/{id}` | 🔒 Crea (con contraseña inicial) o edita nombre, correo y rol; 409 si el correo ya es de otro |
+| `PUT /api/panel/users/{id}/password` | 🔒 Le pone una contraseña nueva |
+| `POST /api/panel/users/{id}/activate` · `/deactivate` | 🔒 Nadie puede desactivarse a sí mismo (400) |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -216,8 +223,8 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Usuarios del panel:** hay roles (D-25), pero todavía no se pueden crear usuarios ni cambiarles el rol desde el
-  panel. Un cambio de rol o una desactivación solo se nota cuando el token vence (8 horas).
+- **Contraseñas:** cada usuario no puede cambiar su propia contraseña ni recuperarla por correo; se la cambia el dueño
+  (D-26).
 - **Ediciones al mismo tiempo:** si dos personas editan lo mismo de la configuración a la vez, se guarda lo último
   (D-21).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos

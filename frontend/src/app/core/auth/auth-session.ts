@@ -7,6 +7,11 @@ export type PanelRole = 'Owner' | 'Staff';
 
 const RoleLabels: Record<PanelRole, string> = { Owner: 'Dueño', Staff: 'Personal' };
 
+/** "Dueño" o "Personal". */
+export function roleLabel(role: PanelRole): string {
+  return RoleLabels[role];
+}
+
 /** Lo que devuelve POST /api/auth/login. */
 export interface LoginResult {
   accessToken: string;

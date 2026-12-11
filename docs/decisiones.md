@@ -349,3 +349,32 @@ de prueba agregan un usuario del personal (`recepcion@barberia.com`).
 Queda para el siguiente paso, con la pestaña Usuarios: hoy el rol y si el usuario está activo se leen del token, que
 dura 8 horas (D-10). Cuando el dueño pueda cambiarle el rol a alguien o desactivarlo, ese cambio tiene que notarse de
 inmediato, no cuando venza el token.
+
+## D-26 · El dueño administra los usuarios del panel, y cada petición revisa al usuario en la base
+Con los roles (D-25) faltaba poder agregar a alguien: solo existía el usuario de los datos de prueba. Ahora el panel
+tiene una pestaña Usuarios, solo para el dueño, con la misma forma que Servicios y Empleados:
+- **Crear** un usuario con nombre, correo, rol y una contraseña inicial, que el dueño le pasa a la persona.
+- **Editar** nombre, correo y rol, y **cambiarle la contraseña** (por ejemplo, si la olvidó).
+- **Desactivarlo** y volverlo a activar. Nada se borra (regla 6): sus cambios de estado siguen en el historial (D-24).
+
+Reglas: la contraseña tiene al menos 8 caracteres (`StaffUser.EnsureValidPassword`, en el dominio, porque después del
+hash ya no se puede revisar); el correo no se repite, sin importar mayúsculas (409, y si dos se crean a la vez lo
+decide el índice único); y **nadie puede desactivarse ni cambiarse el rol a sí mismo** (400). Esa última regla es
+también la que impide que el negocio se quede sin dueño: solo un dueño activo llega a esta pantalla y no puede quitarse
+el rol, así que siempre queda por lo menos él. Se descartó contar los dueños activos antes de cada cambio: es otra
+consulta y otra regla para cuidar lo mismo.
+
+**Un cambio se nota de inmediato.** En D-25 el rol se leía del token, que dura 8 horas: un usuario desactivado o al que
+le quitaron el rol de dueño seguía igual hasta que venciera. Ahora, después de validar la firma, la API busca al usuario
+por su id (`OnTokenValidated`, una búsqueda por clave primaria por petición): si ya no está activo responde 401 y el
+panel vuelve al login, y el rol que vale es el de la base, no el que se escribió en el token. Se descartaron tokens más
+cortos con renovación: siguen dejando una ventana, y agregan un endpoint y un token de renovación que guardar. El
+token sigue llevando el rol, pero solo como dato; el panel lo usa para saber qué pestañas mostrar hasta el siguiente
+login, y si se equivoca, la API responde 403.
+
+Cambiar la contraseña no cierra las sesiones que ya estaban abiertas con la anterior: el token sigue siendo válido
+hasta que venza o hasta que el usuario se desactive. Si la contraseña se filtró, el dueño desactiva al usuario (cierra
+la sesión de inmediato), le pone otra y lo vuelve a activar. Una conexión de SignalR ya abierta tampoco se corta al
+desactivar: solo recibe avisos de que cambió un día, sin datos, y el siguiente pedido de la agenda ya responde 401.
+
+Queda como mejora futura que cada persona cambie su propia contraseña o la recupere por correo.
