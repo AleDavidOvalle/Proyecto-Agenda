@@ -1,0 +1,128 @@
+/* Detalle de la cita elegida, a la derecha de la agenda. */
+:host {
+  display: block;
+  position: sticky;
+  top: 16px;
+  padding: 16px 20px 20px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detail-customer {
+  margin: 12px 0 4px;
+  font-size: 26px;
+}
+
+.detail-when {
+  margin: 0 0 16px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-when::first-letter {
+  text-transform: uppercase;
+}
+
+.detail-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.detail-list dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-list dt mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.detail-list dd {
+  margin: 0 0 0 24px;
+  word-break: break-word;
+}
+
+.detail-list a {
+  color: var(--mat-sys-primary);
+}
+
+.detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.detail-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.detail-row button {
+  white-space: nowrap;
+}
+
+.attended {
+  --mat-button-filled-container-color: var(--app-success);
+}
+
+.cancel {
+  align-self: flex-start;
+  --mat-button-text-label-text-color: var(--mat-sys-error);
+}
+
+.detail-hint {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.detail-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--mat-sys-error);
+}
+
+.status {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+}
+
+.status[data-status='Attended'] {
+  color: var(--app-success);
+  background: var(--app-success-soft);
+}
+
+.status[data-status='NoShow'] {
+  color: var(--mat-sys-on-error-container);
+  background: var(--mat-sys-error-container);
+}
+
+.status[data-status='Cancelled'] {
+  color: var(--mat-sys-on-surface-variant);
+  background: var(--mat-sys-surface-container-high);
+}
+
+@media (max-width: 900px) {
+  :host {
+    position: static;
+  }
+}

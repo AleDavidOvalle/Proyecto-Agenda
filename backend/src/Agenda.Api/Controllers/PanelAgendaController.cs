@@ -20,4 +20,15 @@ public sealed class PanelAgendaController(PanelQueries panel) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public Task<PanelDayDto> GetDay([FromQuery] DateOnly date, CancellationToken cancellationToken) =>
         panel.GetDayAsync(date, cancellationToken);
+
+    /// <summary>
+    /// La agenda de la semana (de lunes a domingo, D-22) que contiene ese día: cada empleado con su horario de cada día
+    /// y las citas de toda la semana, con los datos de contacto de cada cliente.
+    /// </summary>
+    /// <param name="date">Cualquier día de la semana, ej. 2026-12-10 devuelve del lunes 7 al domingo 13.</param>
+    [HttpGet("week")]
+    [ProducesResponseType<PanelWeekDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public Task<PanelWeekDto> GetWeek([FromQuery] DateOnly date, CancellationToken cancellationToken) =>
+        panel.GetWeekAsync(date, cancellationToken);
 }
