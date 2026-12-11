@@ -57,3 +57,21 @@
 @if (actionError(); as error) {
   <p class="detail-error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
 }
+
+<section class="history" aria-labelledby="history-title">
+  <h3 id="history-title" class="history-title"><mat-icon>history</mat-icon> Historial</h3>
+  @if (a.history.length) {
+    <ol class="history-list">
+      @for (change of a.history; track $index) {
+        <li>
+          <span>{{ changeLabel(change) }}</span>
+          <time [attr.datetime]="change.at">
+            {{ change.at | date: "d 'de' MMM · h:mm a" : offsetOf(change.at) }}
+          </time>
+        </li>
+      }
+    </ol>
+  } @else {
+    <p class="history-empty">Esta cita es de antes de que se guardara el historial.</p>
+  }
+</section>

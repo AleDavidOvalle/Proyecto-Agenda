@@ -1,6 +1,7 @@
 using Agenda.Domain.Appointments;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
+using Agenda.Domain.Staff;
 using Microsoft.EntityFrameworkCore;
 
 namespace Agenda.IntegrationTests.Persistence;
@@ -25,6 +26,15 @@ public class AppointmentPersistenceTests(SqlServerFixture fixture) : IClassFixtu
         return (employee, service);
     }
 
+    private async Task<StaffUser> SeedStaffUserAsync(string name)
+    {
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", name, "hash");
+        await using var db = fixture.CreateContext();
+        db.Add(user);
+        await db.SaveChangesAsync();
+        return user;
+    }
+
     private async Task SaveAsync(Appointment appointment)
     {
         await using var db = fixture.CreateContext();
@@ -47,6 +57,29 @@ public class AppointmentPersistenceTests(SqlServerFixture fixture) : IClassFixtu
         Assert.Equal(TenAm, loaded.StartUtc);
         Assert.Equal(DateTimeKind.Utc, loaded.StartUtc.Kind);
         Assert.Equal(3, loaded.Slots.Count);
+    }
+
+    [Fact]
+    public async Task History_IsSavedAndReadBackWithWhoAndWhen()
+    {
+        var (employee, service) = await SeedAsync();
+        var staff = await SeedStaffUserAsync("Marta");
+        var appointment = Appointment.Book(employee, service, TenAm, CustomerNamed("Ana"), Now);
+        await SaveAsync(appointment);
+
+        await using (var db = fixture.CreateContext())
+        {
+            var loaded = await db.Appointments.SingleAsync(a => a.Id == appointment.Id);
+            loaded.CancelByBusiness(staff.Id, Now.AddHours(2));
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext();
+        var history = (await check.Appointments.SingleAsync(a => a.Id == appointment.Id)).History
+            .OrderBy(c => c.AtUtc).Select(c => (c.Status, c.AtUtc, c.StaffUserId));
+        Assert.Equal(
+            [(AppointmentStatus.Confirmed, Now, (Guid?)null), (AppointmentStatus.Cancelled, Now.AddHours(2), (Guid?)staff.Id)],
+            history);
     }
 
     [Fact]
@@ -116,13 +149,14 @@ public class AppointmentPersistenceTests(SqlServerFixture fixture) : IClassFixtu
     public async Task CancelledAppointment_FreesItsSlotsWithoutDeletingThem()
     {
         var (employee, service) = await SeedAsync();
+        var staff = await SeedStaffUserAsync("Marta");
         var first = Appointment.Book(employee, service, TenAm, CustomerNamed("Ana"), Now);
         await SaveAsync(first);
 
         await using (var db = fixture.CreateContext())
         {
             var loaded = await db.Appointments.SingleAsync(a => a.Id == first.Id);
-            loaded.CancelByBusiness();
+            loaded.CancelByBusiness(staff.Id, Now);
             await db.SaveChangesAsync();
         }
 

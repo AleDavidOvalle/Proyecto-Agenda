@@ -75,6 +75,10 @@ public class AuthServiceTests
 
         public Task<StaffUser?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
             Task.FromResult(Items.FirstOrDefault(u => u.Email == normalizedEmail));
+
+        public Task<IReadOnlyList<StaffUser>> GetByIdsAsync(
+            IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<StaffUser>>(Items.Where(u => ids.Contains(u.Id)).ToList());
     }
 
     private sealed class FakeHasher : IPasswordHasher

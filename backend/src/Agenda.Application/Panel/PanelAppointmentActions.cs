@@ -8,6 +8,7 @@ namespace Agenda.Application.Panel;
 /// <summary>
 /// El negocio cambia el estado de una cita desde el panel (D-20). Cada acción llama a su método de la entidad, que es
 /// donde están las reglas: solo se cambia una cita confirmada, y atendida o no asistió solo desde la hora de inicio.
+/// <c>staffUserId</c> es el usuario del panel que hace el cambio: queda en el historial de la cita (D-24).
 /// </summary>
 public sealed class PanelAppointmentActions(
     IAppointmentRepository appointments,
@@ -18,17 +19,17 @@ public sealed class PanelAppointmentActions(
     BusinessCalendar calendar,
     TimeProvider clock)
 {
-    public async Task MarkAttendedAsync(Guid appointmentId, CancellationToken cancellationToken)
+    public async Task MarkAttendedAsync(Guid appointmentId, Guid staffUserId, CancellationToken cancellationToken)
     {
         var appointment = await FindAsync(appointmentId, cancellationToken);
-        appointment.MarkAttended(clock.GetUtcNow().UtcDateTime);
+        appointment.MarkAttended(staffUserId, clock.GetUtcNow().UtcDateTime);
         await SaveAndNotifyAsync(appointment, cancellationToken);
     }
 
-    public async Task MarkNoShowAsync(Guid appointmentId, CancellationToken cancellationToken)
+    public async Task MarkNoShowAsync(Guid appointmentId, Guid staffUserId, CancellationToken cancellationToken)
     {
         var appointment = await FindAsync(appointmentId, cancellationToken);
-        appointment.MarkNoShow(clock.GetUtcNow().UtcDateTime);
+        appointment.MarkNoShow(staffUserId, clock.GetUtcNow().UtcDateTime);
         await SaveAndNotifyAsync(appointment, cancellationToken);
     }
 
@@ -36,10 +37,10 @@ public sealed class PanelAppointmentActions(
     /// El negocio puede cancelar en cualquier momento; el turno vuelve a quedar libre y al cliente le llega un correo,
     /// que se guarda en la bandeja de salida en la misma transacción (D-14).
     /// </summary>
-    public async Task CancelAsync(Guid appointmentId, CancellationToken cancellationToken)
+    public async Task CancelAsync(Guid appointmentId, Guid staffUserId, CancellationToken cancellationToken)
     {
         var appointment = await FindAsync(appointmentId, cancellationToken);
-        appointment.CancelByBusiness();
+        appointment.CancelByBusiness(staffUserId, clock.GetUtcNow().UtcDateTime);
 
         var service = await services.GetAsync(appointment.ServiceId, cancellationToken);
         outbox.Enqueue(emails.CancellationByBusiness(appointment, service!.Name));

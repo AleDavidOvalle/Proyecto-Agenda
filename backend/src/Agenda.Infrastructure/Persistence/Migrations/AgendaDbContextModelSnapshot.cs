@@ -234,6 +234,45 @@ namespace Agenda.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("AppointmentId");
                         });
 
+                    b.OwnsMany("Agenda.Domain.Appointments.AppointmentStatusChange", "History", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int");
+
+                            SqlServerPropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<Guid>("AppointmentId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateTime>("AtUtc")
+                                .HasColumnType("datetime2");
+
+                            b1.Property<Guid?>("StaffUserId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<string>("Status")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("nvarchar(20)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("AppointmentId");
+
+                            b1.HasIndex("StaffUserId");
+
+                            b1.ToTable("AppointmentStatusChanges", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("AppointmentId");
+
+                            b1.HasOne("Agenda.Domain.Staff.StaffUser", null)
+                                .WithMany()
+                                .HasForeignKey("StaffUserId")
+                                .OnDelete(DeleteBehavior.Restrict);
+                        });
+
                     b.OwnsOne("Agenda.Domain.Appointments.Customer", "Customer", b1 =>
                         {
                             b1.Property<Guid>("AppointmentId")
@@ -289,6 +328,8 @@ namespace Agenda.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Customer")
                         .IsRequired();
+
+                    b.Navigation("History");
 
                     b.Navigation("Slots");
                 });

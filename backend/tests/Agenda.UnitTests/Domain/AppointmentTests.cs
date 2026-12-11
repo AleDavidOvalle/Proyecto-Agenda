@@ -10,6 +10,7 @@ public class AppointmentTests
     private static readonly DateTime Now = new(2026, 12, 7, 12, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime Tomorrow = Now.AddDays(1);
     private static readonly Customer Customer = new("Ana Pérez", "ana@correo.com", "3001234567");
+    private static readonly Guid StaffId = Guid.NewGuid();
 
     private readonly Service _service = Service.Create("Corte", TimeSpan.FromMinutes(45), 25_000m);
     private readonly Employee _employee = Employee.Create("Laura");
@@ -80,7 +81,7 @@ public class AppointmentTests
     {
         var appointment = BookTomorrow();
 
-        appointment.CancelByBusiness();
+        appointment.CancelByBusiness(StaffId, Now);
 
         Assert.Equal(3, appointment.Slots.Count);
         Assert.All(appointment.Slots, s => Assert.True(s.IsReleased));
@@ -91,7 +92,7 @@ public class AppointmentTests
     {
         var appointment = BookTomorrow();
 
-        appointment.MarkNoShow(Tomorrow.AddMinutes(20));
+        appointment.MarkNoShow(StaffId, Tomorrow.AddMinutes(20));
 
         Assert.All(appointment.Slots, s => Assert.False(s.IsReleased));
     }
@@ -116,7 +117,7 @@ public class AppointmentTests
     {
         var appointment = BookTomorrow();
 
-        appointment.CancelByBusiness();
+        appointment.CancelByBusiness(StaffId, Now);
 
         Assert.Equal(AppointmentStatus.Cancelled, appointment.Status);
     }
@@ -125,21 +126,21 @@ public class AppointmentTests
     public void Cancel_AlreadyCancelled_Throws()
     {
         var appointment = BookTomorrow();
-        appointment.CancelByBusiness();
+        appointment.CancelByBusiness(StaffId, Now);
 
-        Assert.Throws<DomainException>(appointment.CancelByBusiness);
+        Assert.Throws<DomainException>(() => appointment.CancelByBusiness(StaffId, Now));
     }
 
     [Fact]
     public void MarkAttended_BeforeTheStart_Throws() =>
-        Assert.Throws<DomainException>(() => BookTomorrow().MarkAttended(Tomorrow.AddMinutes(-1)));
+        Assert.Throws<DomainException>(() => BookTomorrow().MarkAttended(StaffId, Tomorrow.AddMinutes(-1)));
 
     [Fact]
     public void MarkNoShow_AfterTheStart_ChangesTheStatus()
     {
         var appointment = BookTomorrow();
 
-        appointment.MarkNoShow(Tomorrow.AddMinutes(20));
+        appointment.MarkNoShow(StaffId, Tomorrow.AddMinutes(20));
 
         Assert.Equal(AppointmentStatus.NoShow, appointment.Status);
         Assert.True(appointment.OccupiesTime);
@@ -149,9 +150,62 @@ public class AppointmentTests
     public void MarkAttended_ThenCancel_Throws()
     {
         var appointment = BookTomorrow();
-        appointment.MarkAttended(Tomorrow);
+        appointment.MarkAttended(StaffId, Tomorrow);
 
         Assert.Throws<DomainException>(() => appointment.CancelByCustomer(Now));
+    }
+
+    [Fact]
+    public void Book_RecordsTheBookingAsTheFirstChange_ByTheCustomer()
+    {
+        var change = Assert.Single(BookTomorrow().History);
+
+        Assert.Equal(AppointmentStatus.Confirmed, change.Status);
+        Assert.Equal(Now, change.AtUtc);
+        Assert.Null(change.StaffUserId);
+    }
+
+    [Fact]
+    public void CancelByCustomer_IsRecordedWithoutAStaffUser()
+    {
+        var appointment = BookTomorrow();
+        var cancelledAt = Now.AddHours(3);
+
+        appointment.CancelByCustomer(cancelledAt);
+
+        var change = appointment.History.Last();
+        Assert.Equal((AppointmentStatus.Cancelled, cancelledAt, (Guid?)null), (change.Status, change.AtUtc, change.StaffUserId));
+    }
+
+    [Theory]
+    [InlineData(AppointmentStatus.Cancelled)]
+    [InlineData(AppointmentStatus.Attended)]
+    [InlineData(AppointmentStatus.NoShow)]
+    public void ChangesFromThePanel_AreRecordedWithWhoAndWhen(AppointmentStatus status)
+    {
+        var appointment = BookTomorrow();
+        var at = Tomorrow.AddMinutes(10);
+
+        switch (status)
+        {
+            case AppointmentStatus.Cancelled: appointment.CancelByBusiness(StaffId, at); break;
+            case AppointmentStatus.Attended: appointment.MarkAttended(StaffId, at); break;
+            default: appointment.MarkNoShow(StaffId, at); break;
+        }
+
+        Assert.Equal([AppointmentStatus.Confirmed, status], appointment.History.Select(c => c.Status));
+        var change = appointment.History.Last();
+        Assert.Equal((at, (Guid?)StaffId), (change.AtUtc, change.StaffUserId));
+    }
+
+    [Fact]
+    public void ARejectedChange_IsNotRecorded()
+    {
+        var appointment = BookTomorrow();
+
+        Assert.Throws<DomainException>(() => appointment.MarkAttended(StaffId, Now));
+
+        Assert.Single(appointment.History);
     }
 
     [Theory]
