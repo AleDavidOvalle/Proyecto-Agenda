@@ -1,0 +1,104 @@
+/* Lo propio de la vista de semana; lo demás viene de agenda-board.css. */
+
+/* Un empleado a la vez (D-22). */
+.employees {
+  margin-top: 20px;
+  max-width: 100%;
+  overflow-x: auto;
+  border-color: var(--app-border);
+  border-radius: 999px;
+}
+
+.employees mat-button-toggle {
+  white-space: nowrap;
+}
+
+.avatar.small {
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  font: var(--mat-sys-label-small);
+  vertical-align: middle;
+}
+
+.stats {
+  margin-top: 16px;
+}
+
+/* Siete columnas angostas: de lunes a domingo. */
+.board-grid.week {
+  --header-height: 76px;
+  grid-template-columns: var(--gutter) repeat(7, minmax(110px, 1fr));
+  min-width: calc(var(--gutter) + 7 * 110px);
+}
+
+.day-header {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding: 0 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 120ms;
+}
+
+.day-header:hover,
+.day-header:focus-visible {
+  background: var(--mat-sys-surface-container);
+  outline: none;
+}
+
+.weekday {
+  font: var(--mat-sys-label-medium);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.day-number {
+  font: var(--mat-sys-title-large);
+  line-height: 1.2;
+}
+
+.day-header.today .weekday,
+.day-header.today .day-number {
+  color: var(--app-accent);
+  font-weight: 600;
+}
+
+.lane.today .working {
+  background: color-mix(in srgb, var(--app-accent) 5%, var(--mat-sys-surface-container-lowest));
+}
+
+/* En una columna angosta, la hora va arriba y el cliente abajo. */
+.block {
+  left: 4px;
+  right: 4px;
+  padding: 4px 8px;
+}
+
+.block-main {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.block-customer {
+  max-width: 100%;
+  font: var(--mat-sys-label-medium);
+}
+
+.block.short .block-service {
+  display: none;
+}
+
+/* De 15 minutos solo cabe la hora. */
+.block.compact .block-customer {
+  display: none;
+}
+
+/* La hora actual, solo sobre la columna de hoy. */
+.now-line.in-lane {
+  left: 0;
+}

@@ -14,4 +14,8 @@ public sealed class BusinessCalendar(TimeZoneInfo timeZone)
     public (DateTime StartUtc, DateTime EndUtc) DayBoundsUtc(DateOnly date) =>
         (TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(TimeOnly.MinValue), TimeZone),
          TimeZoneInfo.ConvertTimeToUtc(date.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeZone));
+
+    /// <summary>El lunes de la semana de esa fecha: la semana del negocio va de lunes a domingo (D-22).</summary>
+    public static DateOnly WeekStartOf(DateOnly date) =>
+        date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
 }

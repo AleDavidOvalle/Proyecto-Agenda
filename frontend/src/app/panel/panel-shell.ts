@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import {
+  isActive,
   IsActiveMatchOptions,
   Router,
   RouterLink,
@@ -41,7 +42,7 @@ import { AuthSession } from '../core/auth/auth-session';
             routerLinkActive
             #active="routerLinkActive"
             [routerLinkActiveOptions]="link.exact ? exactly : withChildren"
-            [active]="active.isActive"
+            [active]="active.isActive || !!link.alsoActive?.()"
           >
             <mat-icon>{{ link.icon }}</mat-icon> {{ link.label }}
           </a>
@@ -121,11 +122,25 @@ export class PanelShell {
     matrixParams: 'ignored',
     fragment: 'ignored',
   };
+  /** Agenda sigue marcada en la vista de semana (D-22), que es otra ruta. */
+  protected readonly weekActive = isActive('/panel/semana', this.router, this.exactly);
   /** Empleados sigue marcada en el horario de un empleado (/panel/empleados/…/horario). */
   protected readonly withChildren: IsActiveMatchOptions = { ...this.exactly, paths: 'subset' };
 
-  protected readonly links = [
-    { path: '/panel', label: 'Agenda', icon: 'calendar_month', exact: true },
+  protected readonly links: {
+    path: string;
+    label: string;
+    icon: string;
+    exact: boolean;
+    alsoActive?: Signal<boolean>;
+  }[] = [
+    {
+      path: '/panel',
+      label: 'Agenda',
+      icon: 'calendar_month',
+      exact: true,
+      alsoActive: this.weekActive,
+    },
     { path: '/panel/servicios', label: 'Servicios', icon: 'content_cut', exact: false },
     { path: '/panel/empleados', label: 'Empleados', icon: 'group', exact: false },
   ];
