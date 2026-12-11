@@ -1,19 +1,18 @@
-import { PanelAppointment, PanelEmployee } from '../core/api-models';
+import { PanelAppointment, TimeRange } from '../core/api-models';
 import {
   businessNow,
+  dateOfDateTime,
   hourMarks,
   initials,
   minutesOfDateTime,
   offsetMinutes,
   placement,
   visibleRange,
+  weekDates,
 } from './agenda-layout';
 
-const employee = (intervals: [string, string][]): PanelEmployee => ({
-  id: 'e',
-  name: 'Laura',
-  workingIntervals: intervals.map(([start, end]) => ({ start, end })),
-});
+const intervals = (...ranges: [string, string][]): TimeRange[] =>
+  ranges.map(([start, end]) => ({ start, end }));
 
 const appointment = (start: string, end: string) =>
   ({
@@ -27,14 +26,9 @@ describe('agenda-layout', () => {
   });
 
   it('muestra desde la primera hora en que alguien trabaja hasta la última, en horas enteras', () => {
+    // Los horarios de todas las columnas juntos: dos rangos de un empleado y uno de otro.
     const range = visibleRange(
-      [
-        employee([
-          ['09:00:00', '12:00:00'],
-          ['13:00:00', '17:30:00'],
-        ]),
-        employee([['10:00:00', '14:00:00']]),
-      ],
+      intervals(['09:00:00', '12:00:00'], ['13:00:00', '17:30:00'], ['10:00:00', '14:00:00']),
       [],
     );
 
@@ -42,16 +36,32 @@ describe('agenda-layout', () => {
   });
 
   it('también muestra una cita que quedó fuera del horario', () => {
-    const range = visibleRange(
-      [employee([['09:00:00', '12:00:00']])],
-      [appointment('07:30', '08:00')],
-    );
+    const range = visibleRange(intervals(['09:00:00', '12:00:00']), [
+      appointment('07:30', '08:00'),
+    ]);
 
     expect(range.start).toBe(7 * 60);
   });
 
   it('un día sin horarios ni citas muestra de 8:00 a 18:00', () => {
-    expect(visibleRange([employee([])], [])).toEqual({ start: 480, end: 1080 });
+    expect(visibleRange([], [])).toEqual({ start: 480, end: 1080 });
+  });
+
+  it('la semana va de lunes a domingo, aunque cruce de mes o de año', () => {
+    expect(weekDates('2026-12-28')).toEqual([
+      '2026-12-28',
+      '2026-12-29',
+      '2026-12-30',
+      '2026-12-31',
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+  });
+
+  it('el día de una cita es el de la hora del negocio, no el del navegador', () => {
+    // 23:30 en Bogotá ya es el día siguiente en UTC.
+    expect(dateOfDateTime('2026-12-13T23:30:00-05:00')).toBe('2026-12-13');
   });
 
   it('un bloque mide 1.6 px por minuto desde el inicio de la agenda', () => {

@@ -1,6 +1,7 @@
-import { PanelAppointment, PanelEmployee } from '../core/api-models';
+import { PanelAppointment, TimeRange } from '../core/api-models';
+import { addDays } from '../core/business-time';
 
-// Cálculos de la vista de día: dónde va cada bloque y de qué alto. Son funciones puras (sin Angular), así que se
+// Cálculos de la vista de día y de semana: dónde va cada bloque y de qué alto. Son funciones puras (sin Angular), así que se
 // prueban solas. Todo se mide en minutos desde la medianoche, en la hora del negocio.
 
 /** Alto en píxeles de un minuto: 15 minutos = 24 px, una hora = 96 px. */
@@ -23,16 +24,17 @@ export function minutesOfDateTime(dateTime: string): number {
 }
 
 /**
- * Las horas que muestra la agenda: de la primera hora en que alguien trabaja o tiene cita, a la última, redondeadas
- * a horas enteras. Si ese día no hay nada, de 8:00 a 18:00.
+ * Las horas que muestra la agenda: de la primera hora de trabajo o de cita a la última, redondeadas a horas enteras.
+ * Recibe los horarios de todas las columnas: los empleados del día, o los siete días de un empleado. Si no hay nada,
+ * de 8:00 a 18:00.
  */
-export function visibleRange(employees: PanelEmployee[], appointments: PanelAppointment[]) {
+export function visibleRange(workingIntervals: TimeRange[], appointments: PanelAppointment[]) {
   const starts = [
-    ...employees.flatMap((e) => e.workingIntervals.map((i) => minutesOfTime(i.start))),
+    ...workingIntervals.map((i) => minutesOfTime(i.start)),
     ...appointments.map((a) => minutesOfDateTime(a.start)),
   ];
   const ends = [
-    ...employees.flatMap((e) => e.workingIntervals.map((i) => minutesOfTime(i.end))),
+    ...workingIntervals.map((i) => minutesOfTime(i.end)),
     ...appointments.map((a) => minutesOfDateTime(a.end) || 24 * 60), // Una cita que termina a medianoche.
   ];
   if (starts.length === 0) return DefaultRange;
@@ -41,6 +43,16 @@ export function visibleRange(employees: PanelEmployee[], appointments: PanelAppo
     start: Math.floor(Math.min(...starts) / 60) * 60,
     end: Math.ceil(Math.max(...ends) / 60) * 60,
   };
+}
+
+/** "2026-12-10T09:30:00-05:00" → "2026-12-10": el día de la cita en la hora del negocio, tal como viene. */
+export function dateOfDateTime(dateTime: string): string {
+  return dateTime.slice(0, 10);
+}
+
+/** Los siete días de la semana que empieza ese lunes: ["2026-12-07", …, "2026-12-13"]. */
+export function weekDates(monday: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
 
 /** La posición vertical de un rango dentro de la agenda, en píxeles. */
@@ -73,6 +85,19 @@ export function businessNow(nowMs: number, offset: number): { date: string; minu
     date: local.toISOString().slice(0, 10),
     minutes: local.getUTCHours() * 60 + local.getUTCMinutes(),
   };
+}
+
+/** 540 → "9 a. m.", para las marcas de la izquierda. */
+export function hourLabel(minutes: number): string {
+  const hour = Math.floor(minutes / 60) % 24;
+  const display = hour % 12 === 0 ? 12 : hour % 12;
+  return `${display} ${hour < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+/** "09:00:00" → "9:00". */
+export function shortTime(time: string): string {
+  const [hours, minutes] = time.split(':');
+  return `${Number(hours)}:${minutes}`;
 }
 
 /** "Laura Gómez" → "LG". */

@@ -41,23 +41,8 @@
     </nav>
 
     <div class="account">
-      @switch (live.status()) {
-        @case ('live') {
-          <span class="live live-on" role="status"><span class="dot"></span> En vivo</span>
-        }
-        @case ('reconnecting') {
-          <span class="live" role="status">Reconectando…</span>
-        }
-        @case ('offline') {
-          <span
-            class="live live-off"
-            role="status"
-            matTooltip="Recarga la página para volver a conectarte"
-          >
-            Sin actualizaciones en vivo
-          </span>
-        }
-      }
+      <app-view-switch view="day" [date]="date()" />
+      <app-live-badge [status]="live.status()" />
     </div>
   </header>
 
@@ -181,73 +166,12 @@
       </section>
 
       @if (selected(); as a) {
-        <aside class="detail surface-card" aria-label="Detalle de la cita">
-          <header class="detail-header">
-            <span class="status" [attr.data-status]="a.status">{{ statusLabel(a.status) }}</span>
-            <button mat-icon-button (click)="selectedId.set(null)" aria-label="Cerrar detalle">
-              <mat-icon>close</mat-icon>
-            </button>
-          </header>
-          <h2 class="display detail-customer">{{ a.customerName }}</h2>
-          <p class="detail-when">
-            {{ a.start | date: "EEEE d 'de' MMMM" : offsetOf(a.start) }} ·
-            {{ a.start | date: 'h:mm a' : offsetOf(a.start) }} –
-            {{ a.end | date: 'h:mm a' : offsetOf(a.end) }}
-          </p>
-          <dl class="detail-list">
-            <dt><mat-icon>content_cut</mat-icon> Servicio</dt>
-            <dd>{{ a.serviceName }}</dd>
-            <dt><mat-icon>person</mat-icon> Atiende</dt>
-            <dd>{{ a.employeeName }}</dd>
-            <dt><mat-icon>call</mat-icon> Teléfono</dt>
-            <dd>
-              <a [href]="'tel:' + a.customerPhone">{{ a.customerPhone }}</a>
-            </dd>
-            <dt><mat-icon>mail</mat-icon> Correo</dt>
-            <dd>
-              <a [href]="'mailto:' + a.customerEmail">{{ a.customerEmail }}</a>
-            </dd>
-          </dl>
-
-          @if (a.status === 'Confirmed') {
-            <div class="detail-actions">
-              <div class="detail-row">
-                <button
-                  mat-flat-button
-                  class="attended"
-                  [disabled]="acting() || !hasStarted(a)"
-                  (click)="changeStatus(a, 'attended')"
-                >
-                  <mat-icon>check_circle</mat-icon> Atendida
-                </button>
-                <button
-                  mat-stroked-button
-                  class="no-show"
-                  [disabled]="acting() || !hasStarted(a)"
-                  (click)="changeStatus(a, 'no-show')"
-                >
-                  <mat-icon>person_off</mat-icon> No asistió
-                </button>
-              </div>
-              @if (!hasStarted(a)) {
-                <p class="detail-hint">
-                  "Atendida" y "No asistió" se activan a la hora de la cita.
-                </p>
-              }
-              <button
-                mat-button
-                class="cancel"
-                [disabled]="acting()"
-                (click)="changeStatus(a, 'cancel')"
-              >
-                <mat-icon>event_busy</mat-icon> Cancelar cita
-              </button>
-            </div>
-          }
-          @if (actionError(); as error) {
-            <p class="detail-error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
-          }
-        </aside>
+        <app-appointment-detail
+          [appointment]="a"
+          [now]="clock()"
+          (closed)="selectedId.set(null)"
+          (changed)="day.reload()"
+        />
       }
     </div>
   }
