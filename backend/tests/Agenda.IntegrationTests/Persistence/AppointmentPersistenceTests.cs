@@ -87,6 +87,32 @@ public class AppointmentPersistenceTests(SqlServerFixture fixture) : IClassFixtu
     }
 
     [Fact]
+    public async Task TwoChangesToTheSameAppointment_TheSecondIsRejectedByTheDatabase()
+    {
+        // D-23: los dos leen la cita confirmada; uno la cancela y guarda, y el otro le marca el recordatorio. Sin la
+        // versión, el segundo UPDATE se guardaba igual, porque toca otra columna.
+        var (employee, service) = await SeedAsync();
+        var appointment = Appointment.Book(employee, service, TenAm, CustomerNamed("Ana"), Now);
+        await SaveAsync(appointment);
+
+        await using var customer = fixture.CreateContext();
+        await using var reminder = fixture.CreateContext();
+        var seenByCustomer = await customer.Appointments.SingleAsync(a => a.Id == appointment.Id);
+        var seenByReminder = await reminder.Appointments.SingleAsync(a => a.Id == appointment.Id);
+
+        seenByCustomer.CancelByCustomer(Now);
+        await customer.SaveChangesAsync();
+
+        seenByReminder.MarkReminderQueued(TenAm.AddHours(-23)); // Ya le toca: faltan menos de 24 horas.
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => reminder.SaveChangesAsync());
+
+        await using var db = fixture.CreateContext();
+        var stored = await db.Appointments.SingleAsync(a => a.Id == appointment.Id);
+        Assert.Equal(AppointmentStatus.Cancelled, stored.Status);
+        Assert.Null(stored.ReminderQueuedUtc);
+    }
+
+    [Fact]
     public async Task CancelledAppointment_FreesItsSlotsWithoutDeletingThem()
     {
         var (employee, service) = await SeedAsync();

@@ -1,4 +1,5 @@
 using Agenda.Application.Abstractions;
+using Agenda.Application.Common;
 using Agenda.Application.Emails;
 
 namespace Agenda.Application.Reminders;
@@ -30,6 +31,7 @@ public sealed class ReminderService(
         var employeeNames = (await employees.GetByIdsAsync(due.Select(a => a.EmployeeId).Distinct().ToList(), cancellationToken))
             .ToDictionary(e => e.Id, e => e.Name);
 
+        var queued = 0;
         foreach (var appointment in due)
         {
             // El recordatorio trae su propio link para cancelar; el de la confirmación sigue sirviendo (D-16).
@@ -40,9 +42,22 @@ public sealed class ReminderService(
 
             // Una transacción por cita: la marca y el correo se guardan juntos, así que el recordatorio no se manda
             // dos veces ni se pierde, aunque el proceso se caiga a mitad del lote.
-            await appointments.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await appointments.SaveChangesAsync(cancellationToken);
+            }
+            catch (ConcurrencyConflictException)
+            {
+                // La cita cambió después de leerla; por ejemplo, el cliente la canceló en ese mismo instante (D-23). No
+                // se guarda nada de ella, y la vuelta termina aquí: los cambios que no se guardaron siguen pendientes
+                // en este DbContext. La siguiente vuelta, con uno nuevo, la vuelve a leer; si quedó cancelada, ya no le
+                // toca recordatorio.
+                return queued;
+            }
+
+            queued++;
         }
 
-        return due.Count;
+        return queued;
     }
 }
