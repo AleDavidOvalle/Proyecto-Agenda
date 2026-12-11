@@ -6,7 +6,15 @@ using Agenda.Domain.Scheduling;
 
 namespace Agenda.Application.Panel;
 
-/// <summary>Una cita como la ve el negocio: a diferencia del cliente, aquí sí aparecen los datos de contacto.</summary>
+/// <summary>
+/// Un cambio de estado de la cita (D-24). <c>StaffUserName</c> es quien lo hizo desde el panel; null si fue el cliente.
+/// </summary>
+public sealed record PanelStatusChangeDto(DateTimeOffset At, string Status, string? StaffUserName);
+
+/// <summary>
+/// Una cita como la ve el negocio: a diferencia del cliente, aquí sí aparecen los datos de contacto y el historial de
+/// sus estados, del más viejo al más nuevo.
+/// </summary>
 public sealed record PanelAppointmentDto(
     Guid Id,
     DateTimeOffset Start,
@@ -18,7 +26,8 @@ public sealed record PanelAppointmentDto(
     string EmployeeName,
     string CustomerName,
     string CustomerEmail,
-    string CustomerPhone);
+    string CustomerPhone,
+    IReadOnlyList<PanelStatusChangeDto> History);
 
 /// <summary>Un rango de horas del día, en la hora local del negocio.</summary>
 public sealed record TimeRangeDto(TimeOnly Start, TimeOnly End);
@@ -56,6 +65,7 @@ public sealed class PanelQueries(
     IAppointmentRepository appointments,
     IServiceRepository services,
     IEmployeeRepository employees,
+    IStaffUserRepository staffUsers,
     BusinessCalendar calendar,
     TimeProvider clock)
 {
@@ -115,7 +125,13 @@ public sealed class PanelQueries(
         var serviceNames = (await services.GetByIdsAsync(rangeAppointments.Select(a => a.ServiceId).Distinct().ToList(), cancellationToken))
             .ToDictionary(s => s.Id, s => s.Name);
 
-        return (rangeEmployees, rangeAppointments.Select(a => ToDto(a, serviceNames, employeeNames)).ToList());
+        var staffIds = rangeAppointments.SelectMany(a => a.History).Select(c => c.StaffUserId)
+            .OfType<Guid>().Distinct().ToList();
+        var staffNames = (staffIds.Count > 0 ? await staffUsers.GetByIdsAsync(staffIds, cancellationToken) : [])
+            .ToDictionary(u => u.Id, u => u.Name);
+
+        return (rangeEmployees,
+            rangeAppointments.Select(a => ToDto(a, serviceNames, employeeNames, staffNames)).ToList());
     }
 
     private static PanelEmployeeDto ToDto(Employee employee, DateOnly date) =>
@@ -125,7 +141,10 @@ public sealed class PanelQueries(
         intervals.Select(i => new TimeRangeDto(i.Start, i.End)).ToList();
 
     private PanelAppointmentDto ToDto(
-        Appointment a, Dictionary<Guid, string> serviceNames, Dictionary<Guid, string> employeeNames) =>
+        Appointment a,
+        Dictionary<Guid, string> serviceNames,
+        Dictionary<Guid, string> employeeNames,
+        Dictionary<Guid, string> staffNames) =>
         new(a.Id,
             calendar.ToLocal(a.StartUtc),
             calendar.ToLocal(a.EndUtc),
@@ -136,5 +155,11 @@ public sealed class PanelQueries(
             employeeNames[a.EmployeeId],
             a.Customer.Name,
             a.Customer.Email,
-            a.Customer.Phone);
+            a.Customer.Phone,
+            a.History.OrderBy(c => c.AtUtc)
+                .Select(c => new PanelStatusChangeDto(
+                    calendar.ToLocal(c.AtUtc),
+                    c.Status.ToString(),
+                    c.StaffUserId is { } staffId ? staffNames[staffId] : null))
+                .ToList());
 }

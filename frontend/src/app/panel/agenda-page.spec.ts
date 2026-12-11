@@ -19,6 +19,7 @@ const appointment = (
   end: string,
   status: string,
   customerName: string,
+  history: PanelAppointment['history'] = [],
 ) =>
   ({
     id,
@@ -32,6 +33,7 @@ const appointment = (
     customerName,
     customerEmail: 'ana@correo.com',
     customerPhone: '3001234567',
+    history,
   }) as PanelAppointment;
 
 const emptyDay = (): PanelDay => ({
@@ -57,7 +59,10 @@ const fullDay = (): PanelDay => ({
   ],
   appointments: [
     appointment('a1', '09:15', '09:45', 'Confirmed', 'Ana Pérez'),
-    appointment('a2', '10:00', '10:30', 'Cancelled', 'Carlos Díaz'),
+    appointment('a2', '10:00', '10:30', 'Cancelled', 'Carlos Díaz', [
+      { at: `${today}T07:05:00-05:00`, status: 'Confirmed', staffUserName: null },
+      { at: `${today}T08:40:00-05:00`, status: 'Cancelled', staffUserName: 'Marta Ruiz' },
+    ]),
   ],
 });
 
@@ -152,6 +157,32 @@ describe('AgendaPage', () => {
       expect(detail).toContain('Ana Pérez');
       expect(detail).toContain('3001234567');
       expect(detail).toContain('ana@correo.com');
+    });
+
+    it('el detalle muestra quién cambió el estado y cuándo, en orden', async () => {
+      element().querySelector<HTMLButtonElement>('.toggle button')!.click();
+      await fixture.whenStable();
+      const cancelled = [...element().querySelectorAll<HTMLButtonElement>('.block')].find((b) =>
+        b.textContent?.includes('Carlos Díaz'),
+      );
+      cancelled!.click();
+      await fixture.whenStable();
+
+      const items = [...element().querySelectorAll('.history-list li')].map((li) =>
+        li.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(items).toHaveLength(2);
+      expect(items[0]).toMatch(/^Reservada por el cliente .*7:05/);
+      expect(items[1]).toMatch(/^Cancelada por Marta Ruiz .*8:40/);
+    });
+
+    it('si la cita no tiene historial lo dice, en vez de dejar la sección vacía', async () => {
+      element().querySelector<HTMLButtonElement>('.block')!.click();
+      await fixture.whenStable();
+
+      expect(element().querySelector('.history-empty')?.textContent).toContain(
+        'antes de que se guardara el historial',
+      );
     });
   });
 

@@ -79,7 +79,7 @@ public class AvailabilityCalculatorTests
     public void CancelledAppointment_FreesItsTime()
     {
         var cancelled = BookAt("11:00", _haircut);
-        cancelled.CancelByBusiness();
+        cancelled.CancelByBusiness(Guid.NewGuid(), LongBefore);
 
         Assert.Equal(Calculate(_haircut), Calculate(_haircut, [cancelled]));
     }

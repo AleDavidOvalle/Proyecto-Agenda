@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 import { PanelAppointment } from '../core/api-models';
-import { statusLabel } from '../core/appointment-status';
+import { changeLabel, statusLabel } from '../core/appointment-status';
 import { offsetOf } from '../core/business-time';
 import { errorMessage } from '../core/problem-details';
 import { CancelDialog } from './cancel-dialog';
@@ -22,8 +22,9 @@ const ActionDone: Record<StatusAction, string> = {
 };
 
 /**
- * El detalle de la cita elegida en la agenda (de día o de semana): los datos del cliente y los cambios de estado
- * (D-20). Después de un cambio avisa con `changed`, para que la agenda se vuelva a pedir.
+ * El detalle de la cita elegida en la agenda (de día o de semana): los datos del cliente, los cambios de estado (D-20)
+ * y el historial de quién hizo cada uno (D-24). Después de un cambio avisa con `changed`, para que la agenda se vuelva a
+ * pedir y el historial llegue con el cambio nuevo.
  */
 @Component({
   selector: 'app-appointment-detail',
@@ -52,6 +53,7 @@ export class AppointmentDetail {
 
   protected readonly offsetOf = offsetOf;
   protected readonly statusLabel = statusLabel;
+  protected readonly changeLabel = changeLabel;
 
   /**
    * Si la cita ya empezó: atendida y no asistió solo se aceptan desde la hora de inicio. Es la regla de la entidad; aquí
