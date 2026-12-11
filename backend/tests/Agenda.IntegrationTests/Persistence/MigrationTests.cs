@@ -1,6 +1,7 @@
 using Agenda.Domain.Appointments;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
+using Agenda.Domain.Staff;
 using Agenda.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -10,8 +11,9 @@ using Testcontainers.MsSql;
 namespace Agenda.IntegrationTests.Persistence;
 
 /// <summary>
-/// La migración AddRemindersAndManyCancellationCodes se editó a mano para no perder datos. Esta prueba la aplica sobre
-/// una base con una cita del esquema anterior y revisa que el link del correo ya enviado siga funcionando.
+/// Las migraciones editadas a mano, aplicadas sobre una base con datos del esquema anterior:
+/// AddRemindersAndManyCancellationCodes (el link del correo ya enviado sigue funcionando) y AddStaffUserRole (los
+/// usuarios que ya existían quedan como dueños).
 /// </summary>
 public sealed class MigrationTests : IAsyncLifetime
 {
@@ -56,5 +58,24 @@ public sealed class MigrationTests : IAsyncLifetime
         var appointment = await after.Appointments.SingleAsync(a => a.Id == appointmentId);
         Assert.True(appointment.MatchesCancellationCode(code));
         Assert.Equal(startUtc.AddHours(-24), appointment.ReminderDueUtc);
+    }
+
+    [Fact]
+    public async Task ExistingStaffUsers_BecomeOwners_SoNobodyLosesAccess()
+    {
+        await using var db = CreateContext();
+        await db.GetService<IMigrator>().MigrateAsync("20261211150852_AddAppointmentStatusHistory");
+
+        // El usuario se inserta como era antes de D-25, sin rol.
+        var userId = Guid.CreateVersion7();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO StaffUsers (Id, Email, Name, PasswordHash, IsActive)
+            VALUES ({userId}, 'admin@barberia.com', 'Administrador', 'hash', 1)
+            """);
+
+        await db.Database.MigrateAsync();
+
+        await using var after = CreateContext();
+        Assert.Equal(StaffRole.Owner, (await after.StaffUsers.SingleAsync(u => u.Id == userId)).Role);
     }
 }

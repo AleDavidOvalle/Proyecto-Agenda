@@ -6,7 +6,12 @@ import { PanelShell } from './panel-shell';
 
 describe('PanelShell', () => {
   it('muestra las secciones del panel y cierra la sesión', async () => {
-    const session = { userName: () => 'Administrador', logout: vi.fn() };
+    const session = {
+      userName: () => 'Administrador',
+      roleLabel: () => 'Dueño',
+      isOwner: () => true,
+      logout: vi.fn(),
+    };
     TestBed.configureTestingModule({
       imports: [PanelShell],
       providers: [provideRouter([]), { provide: AuthSession, useValue: session }],
@@ -26,10 +31,39 @@ describe('PanelShell', () => {
       ['group Empleados', '/panel/empleados'],
     ]);
     expect(element.textContent).toContain('Administrador');
+    expect(element.textContent).toContain('Dueño');
 
     element.querySelector<HTMLButtonElement>('button[aria-label="Cerrar sesión"]')!.click();
     expect(session.logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/panel/login']);
+  });
+
+  it('al personal solo le muestra la agenda (D-25)', async () => {
+    TestBed.configureTestingModule({
+      imports: [PanelShell],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthSession,
+          useValue: {
+            userName: () => 'Recepción',
+            roleLabel: () => 'Personal',
+            isOwner: () => false,
+            logout: vi.fn(),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PanelShell);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const links = [...element.querySelectorAll('a[mat-tab-link]')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(links).toEqual(['/panel']);
+    expect(element.textContent).toContain('Recepción');
+    expect(element.textContent).toContain('Personal');
   });
 
   it('la pestaña Agenda sigue marcada en la vista de semana (D-22)', async () => {
@@ -42,7 +76,15 @@ describe('PanelShell', () => {
           { path: 'panel/semana', component: Empty },
           { path: 'panel/servicios', component: Empty },
         ]),
-        { provide: AuthSession, useValue: { userName: () => 'Ana', logout: vi.fn() } },
+        {
+          provide: AuthSession,
+          useValue: {
+            userName: () => 'Ana',
+            roleLabel: () => '',
+            isOwner: () => true,
+            logout: vi.fn(),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(PanelShell);

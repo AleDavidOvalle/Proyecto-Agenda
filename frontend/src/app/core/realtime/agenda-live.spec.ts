@@ -36,6 +36,7 @@ describe('AgendaLive', () => {
         accessToken: 'token-1',
         expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
         name: 'Ana',
+        role: 'Staff',
       }),
     );
     connection = new FakeConnection();

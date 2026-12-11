@@ -28,7 +28,7 @@ public class AppointmentPersistenceTests(SqlServerFixture fixture) : IClassFixtu
 
     private async Task<StaffUser> SeedStaffUserAsync(string name)
     {
-        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", name, "hash");
+        var user = StaffUser.Create($"{Guid.NewGuid():N}@barberia.com", name, "hash", StaffRole.Staff);
         await using var db = fixture.CreateContext();
         db.Add(user);
         await db.SaveChangesAsync();
