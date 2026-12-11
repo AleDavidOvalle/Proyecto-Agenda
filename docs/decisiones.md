@@ -239,8 +239,8 @@ caben después: una cita que ya estaba por fuera (por ejemplo, de datos viejos) 
 ver con ella. No se puede dar un día libre en una fecha pasada; quitar un día libre nunca bloquea, porque solo agrega
 horas. Si se agrega un día libre con cambios de la semana sin guardar, la pantalla los conserva.
 
-No hay roles: cualquier usuario del panel puede configurar. Si dos personas editan lo mismo a la vez, se guarda lo
-último. Las dos cosas quedan como mejoras futuras.
+No hay roles: cualquier usuario del panel puede configurar (los roles llegaron en D-25). Si dos personas editan lo
+mismo a la vez, se guarda lo último. Las dos cosas quedan como mejoras futuras.
 
 ## D-22 · La agenda de la semana muestra a un empleado a la vez
 El panel tiene una vista de semana además de la del día, en la misma pestaña Agenda: un selector Día/Semana cambia de
@@ -322,3 +322,30 @@ El panel muestra el historial en el detalle de la cita, del más viejo al más n
 nombre de cada usuario ya buscado: abrir el detalle no pide nada más, y después de un cambio la agenda se vuelve a
 pedir y llega con la fila nueva. Las citas guardadas antes de esta migración no tienen historial y el panel lo dice. No
 se reconstruye: de esas citas no se sabe quién hizo cada cambio, e inventarlo sería peor que no tenerlo.
+
+## D-25 · Dos roles en el panel: el dueño configura, el personal atiende
+Hasta ahora cualquier usuario del panel podía cambiar servicios, empleados y horarios (D-21). Ahora cada usuario tiene
+un rol (`StaffRole`):
+- **Dueño (`Owner`):** todo el panel.
+- **Personal (`Staff`):** la agenda del día y de la semana, y los cambios de estado de las citas (atendida, no asistió,
+  cancelar). Cancelar también: es lo que hace la recepción cuando un cliente llama.
+
+Es lo que usan las apps de reservas para barberías y peluquerías. Se descartó un tercer rol de empleado que solo vea
+sus propias citas: habría que vincular cada usuario del panel con un empleado, y un negocio pequeño casi siempre tiene
+una sola pantalla en la recepción.
+
+El rol va en el token (claim `role`) y la API lo revisa con una política de autorización (`OwnerOnly`) puesta en los tres
+controllers de configuración completos, no endpoint por endpoint: un endpoint nuevo de configuración queda protegido sin
+acordarse de nada. El personal recibe 403 con "Tu usuario no tiene permiso para esto. Pídeselo al dueño del negocio.",
+antes de que se lea el cuerpo o se busque el id. El login también devuelve el rol, y el panel lo usa solo para no
+mostrar lo que el usuario no puede abrir: esconde las pestañas Servicios y Empleados, y si alguien escribe la dirección,
+lo devuelve a la agenda. Quien protege los datos es la API.
+
+Los usuarios que ya existían quedan como dueños: hasta ahora todos configuraban, así que nadie pierde acceso. La
+migración se editó a mano para eso (EF ponía un rol vacío) y tiene su prueba, como la de D-16. Una sesión guardada en
+el navegador antes de este cambio no trae rol, y el panel pide iniciar sesión otra vez en vez de adivinarlo. Los datos
+de prueba agregan un usuario del personal (`recepcion@barberia.com`).
+
+Queda para el siguiente paso, con la pestaña Usuarios: hoy el rol y si el usuario está activo se leen del token, que
+dura 8 horas (D-10). Cuando el dueño pueda cambiarle el rol a alguien o desactivarlo, ese cambio tiene que notarse de
+inmediato, no cuando venza el token.
