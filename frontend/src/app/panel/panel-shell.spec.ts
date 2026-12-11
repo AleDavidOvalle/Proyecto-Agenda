@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthSession } from '../core/auth/auth-session';
@@ -29,5 +30,33 @@ describe('PanelShell', () => {
     element.querySelector<HTMLButtonElement>('button[aria-label="Cerrar sesión"]')!.click();
     expect(session.logout).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/panel/login']);
+  });
+
+  it('la pestaña Agenda sigue marcada en la vista de semana (D-22)', async () => {
+    @Component({ template: '' })
+    class Empty {}
+    TestBed.configureTestingModule({
+      imports: [PanelShell],
+      providers: [
+        provideRouter([
+          { path: 'panel/semana', component: Empty },
+          { path: 'panel/servicios', component: Empty },
+        ]),
+        { provide: AuthSession, useValue: { userName: () => 'Ana', logout: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(PanelShell);
+    const active = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('a[mat-tab-link]')]
+        .filter((a) => a.classList.contains('mdc-tab--active'))
+        .map((a) => a.getAttribute('href'));
+
+    await TestBed.inject(Router).navigateByUrl('/panel/semana?fecha=2026-12-10');
+    await fixture.whenStable();
+    expect(active()).toEqual(['/panel']);
+
+    await TestBed.inject(Router).navigateByUrl('/panel/servicios');
+    await fixture.whenStable();
+    expect(active()).toEqual(['/panel/servicios']);
   });
 });

@@ -29,6 +29,11 @@ export const routes: Routes = [
         loadComponent: () => import('./panel/agenda-page').then((m) => m.AgendaPage),
       },
       {
+        path: 'semana',
+        title: 'Panel · Semana',
+        loadComponent: () => import('./panel/week-page').then((m) => m.WeekPage),
+      },
+      {
         path: 'servicios',
         title: 'Panel · Servicios',
         loadComponent: () => import('./panel/services-page').then((m) => m.ServicesPage),

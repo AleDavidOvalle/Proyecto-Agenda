@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient, httpResource } from '@angular/common/http';
+import { httpResource } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -11,20 +11,16 @@ import {
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { firstValueFrom } from 'rxjs';
 import { PanelAppointment, PanelDay } from '../core/api-models';
-import { statusLabel } from '../core/appointment-status';
 import { addDays, fromIsoDate, offsetOf, toIsoDate } from '../core/business-time';
-import { errorMessage } from '../core/problem-details';
 import { AgendaLive } from '../core/realtime/agenda-live';
 import {
   businessNow,
+  hourLabel,
   hourMarks,
   initials,
   minutesOfDateTime,
@@ -32,18 +28,12 @@ import {
   offsetMinutes,
   PixelsPerMinute,
   placement,
+  shortTime,
   visibleRange,
 } from './agenda-layout';
-import { CancelDialog } from './cancel-dialog';
-
-/** Lo que el negocio puede hacer con una cita confirmada (D-20), y el aviso que se muestra después. */
-type StatusAction = 'attended' | 'no-show' | 'cancel';
-
-const ActionDone: Record<StatusAction, string> = {
-  attended: 'Cita marcada como atendida.',
-  'no-show': 'Cita marcada como "no asistió".',
-  cancel: 'Cita cancelada. Le enviamos un correo al cliente.',
-};
+import { AppointmentDetail } from './appointment-detail';
+import { LiveBadge } from './live-badge';
+import { ViewSwitch } from './view-switch';
 
 /** Un bloque ya ubicado en la vista de día. */
 interface Block {
@@ -56,23 +46,23 @@ interface Block {
 @Component({
   selector: 'app-agenda-page',
   imports: [
+    AppointmentDetail,
     DatePipe,
+    LiveBadge,
     MatButtonModule,
     MatDatepickerModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    ViewSwitch,
   ],
   providers: [AgendaLive],
   templateUrl: './agenda-page.html',
-  styleUrl: './agenda-page.css',
+  styleUrl: './agenda-board.css',
 })
 export class AgendaPage {
   protected readonly live = inject(AgendaLive);
-  private readonly http = inject(HttpClient);
-  private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
 
   protected readonly today = toIsoDate(new Date());
   /** `/panel?fecha=2026-12-11` abre la agenda en ese día (por ejemplo, desde una cita que hay que cancelar). */
@@ -84,8 +74,6 @@ export class AgendaPage {
   protected readonly dateAsDate = computed(() => fromIsoDate(this.date()));
   protected readonly showCancelled = signal(false);
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly acting = signal(false);
-  protected readonly actionError = signal<string | null>(null);
 
   // El interceptor agrega el token; si la API responde 401, él mismo cierra la sesión y lleva al login.
   protected readonly day = httpResource<PanelDay>(() => ({
@@ -94,11 +82,14 @@ export class AgendaPage {
   }));
 
   /** Se actualiza cada minuto, para mover la línea de la hora actual. */
-  private readonly clock = signal(Date.now());
+  protected readonly clock = signal(Date.now());
 
   protected readonly range = computed(() =>
     this.day.hasValue()
-      ? visibleRange(this.day.value().employees, this.day.value().appointments)
+      ? visibleRange(
+          this.day.value().employees.flatMap((e) => e.workingIntervals),
+          this.day.value().appointments,
+        )
       : null,
   );
   protected readonly boardHeight = computed(() => {
@@ -179,7 +170,8 @@ export class AgendaPage {
   });
 
   protected readonly offsetOf = offsetOf;
-  protected readonly statusLabel = statusLabel;
+  protected readonly hourLabel = hourLabel;
+  protected readonly shortTime = shortTime;
 
   constructor() {
     this.live.connect({
@@ -192,19 +184,6 @@ export class AgendaPage {
 
     const timer = setInterval(() => this.clock.set(Date.now()), 60_000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
-  }
-
-  /** "540" → "9:00 a. m.", para las marcas de la izquierda. */
-  protected hourLabel(minutes: number): string {
-    const hour = Math.floor(minutes / 60) % 24;
-    const display = hour % 12 === 0 ? 12 : hour % 12;
-    return `${display} ${hour < 12 ? 'a. m.' : 'p. m.'}`;
-  }
-
-  /** "09:00:00" → "9:00". */
-  protected shortTime(time: string): string {
-    const [hours, minutes] = time.split(':');
-    return `${Number(hours)}:${minutes}`;
   }
 
   protected moveDays(days: number): void {
@@ -225,39 +204,5 @@ export class AgendaPage {
 
   protected select(appointment: PanelAppointment): void {
     this.selectedId.set(appointment.id === this.selectedId() ? null : appointment.id);
-    this.actionError.set(null);
-  }
-
-  /**
-   * Si la cita ya empezó: atendida y no asistió solo se aceptan desde la hora de inicio. Es la regla de la entidad; aquí
-   * solo sirve para no ofrecer un botón que la API va a rechazar. `Date.parse` respeta el desfase que trae la hora.
-   */
-  protected hasStarted(appointment: PanelAppointment): boolean {
-    return Date.parse(appointment.start) <= this.clock();
-  }
-
-  protected async changeStatus(appointment: PanelAppointment, action: StatusAction): Promise<void> {
-    if (action === 'cancel') {
-      const confirmed = await firstValueFrom(
-        this.dialog
-          .open(CancelDialog, { data: { customerName: appointment.customerName } })
-          .afterClosed(),
-      );
-      if (!confirmed) return;
-    }
-
-    this.acting.set(true);
-    this.actionError.set(null);
-    try {
-      await firstValueFrom(
-        this.http.post(`/api/panel/appointments/${appointment.id}/${action}`, null),
-      );
-      this.day.reload();
-      this.snackBar.open(ActionDone[action], undefined, { duration: 4000 });
-    } catch (error) {
-      this.actionError.set(errorMessage(error));
-    } finally {
-      this.acting.set(false);
-    }
   }
 }

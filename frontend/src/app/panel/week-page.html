@@ -1,0 +1,209 @@
+<main class="page">
+  <header class="header">
+    <div class="title">
+      <p class="eyebrow">Agenda de la semana</p>
+      <h1 class="display day">
+        @if (week.hasValue()) {
+          @let w = week.value();
+          @if (w.start.slice(0, 7) === w.end.slice(0, 7)) {
+            {{ w.start | date: 'd' }} – {{ w.end | date: "d 'de' MMMM" }}
+          } @else {
+            {{ w.start | date: "d 'de' MMM" }} – {{ w.end | date: "d 'de' MMM" }}
+          }
+        } @else {
+          Semana
+        }
+      </h1>
+    </div>
+
+    <nav class="day-nav" aria-label="Cambiar de semana">
+      <button
+        mat-icon-button
+        (click)="moveWeeks(-1)"
+        aria-label="Semana anterior"
+        matTooltip="Semana anterior"
+      >
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <button mat-stroked-button (click)="goToToday()" [disabled]="isThisWeek()">Hoy</button>
+      <button
+        mat-icon-button
+        (click)="moveWeeks(1)"
+        aria-label="Semana siguiente"
+        matTooltip="Semana siguiente"
+      >
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+      <input
+        class="hidden-input"
+        [matDatepicker]="picker"
+        [value]="dateAsDate()"
+        (dateChange)="goToDate($event.value)"
+      />
+      <button
+        mat-icon-button
+        (click)="picker.open()"
+        aria-label="Elegir una semana"
+        matTooltip="Elegir una semana"
+      >
+        <mat-icon>calendar_month</mat-icon>
+      </button>
+      <mat-datepicker #picker />
+    </nav>
+
+    <div class="account">
+      <app-view-switch view="week" [date]="date()" />
+      <app-live-badge [status]="live.status()" />
+    </div>
+  </header>
+
+  @if (employees().length > 0) {
+    <mat-button-toggle-group
+      class="employees"
+      hideSingleSelectionIndicator
+      aria-label="Empleado"
+      [value]="employee()?.id"
+      (change)="chooseEmployee($event.value)"
+    >
+      @for (e of employees(); track e.id) {
+        <mat-button-toggle [value]="e.id">
+          <span class="avatar small">{{ e.initials }}</span> {{ e.name }}
+        </mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  }
+
+  <section class="stats" aria-label="Resumen de la semana">
+    <div class="stat surface-card">
+      <span class="stat-value">{{ stats().total }}</span>
+      <span class="stat-label">{{ stats().total === 1 ? 'cita' : 'citas' }}</span>
+    </div>
+    <div class="stat surface-card">
+      <span class="stat-value confirmed">{{ stats().confirmed }}</span>
+      <span class="stat-label">confirmadas</span>
+    </div>
+    <div class="stat surface-card">
+      <span class="stat-value attended">{{ stats().attended }}</span>
+      <span class="stat-label">atendidas</span>
+    </div>
+    <div class="stat surface-card">
+      <span class="stat-value cancelled">{{ stats().cancelled }}</span>
+      <span class="stat-label">canceladas</span>
+    </div>
+    <mat-slide-toggle
+      class="toggle"
+      [checked]="showCancelled()"
+      (change)="showCancelled.set($event.checked)"
+    >
+      Mostrar canceladas
+    </mat-slide-toggle>
+  </section>
+
+  @if (week.error()) {
+    <div class="message surface-card" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No pudimos cargar la agenda.</p>
+      <button mat-stroked-button (click)="week.reload()">Reintentar</button>
+    </div>
+  } @else if (!week.hasValue()) {
+    <mat-spinner diameter="40" class="spinner" />
+  } @else if (columns().length === 0) {
+    <div class="message surface-card">
+      <mat-icon>group_off</mat-icon>
+      <p>No hay empleados activos.</p>
+    </div>
+  } @else {
+    <div class="workspace" [class.with-detail]="selected()">
+      <section
+        class="board surface-card"
+        [class.loading]="week.isLoading()"
+        [attr.aria-label]="'Citas de la semana de ' + employee()?.name"
+      >
+        <div class="board-grid week" [style.--columns]="7">
+          <div class="corner"></div>
+          @for (column of columns(); track column.date) {
+            <a
+              class="column-header day-header"
+              [class.today]="column.isToday"
+              routerLink="/panel"
+              [queryParams]="{ fecha: column.date }"
+              matTooltip="Ver el día completo"
+            >
+              <span class="weekday">{{ column.asDate | date: 'EEE' }}</span>
+              <span class="day-number">{{ column.asDate | date: 'd' }}</span>
+              <span class="employee-hours">
+                @if (column.hours; as hours) {
+                  {{ shortTime(hours.start) }} – {{ shortTime(hours.end) }}
+                } @else {
+                  No trabaja
+                }
+              </span>
+            </a>
+          }
+
+          <div class="gutter" [style.height.px]="boardHeight()">
+            @for (hour of hours(); track hour.minutes) {
+              <span class="hour-label" [style.top.px]="hour.top">{{
+                hourLabel(hour.minutes)
+              }}</span>
+            }
+          </div>
+
+          @for (column of columns(); track column.date) {
+            <div class="lane" [class.today]="column.isToday" [style.height.px]="boardHeight()">
+              @for (slot of column.working; track slot.top) {
+                <div
+                  class="working"
+                  [style.top.px]="slot.top"
+                  [style.height.px]="slot.height"
+                ></div>
+              }
+              @for (hour of hours(); track hour.minutes) {
+                <div class="hour-line" [style.top.px]="hour.top"></div>
+              }
+              @for (block of column.blocks; track block.appointment.id) {
+                <button
+                  class="block"
+                  [attr.data-status]="block.appointment.status"
+                  [class.compact]="block.compact"
+                  [class.short]="block.short"
+                  [class.selected]="block.appointment.id === selectedId()"
+                  [style.top.px]="block.top"
+                  [style.height.px]="block.height"
+                  [matTooltip]="block.compact ? block.appointment.customerName : ''"
+                  (click)="select(block.appointment)"
+                >
+                  <span class="block-main">
+                    <span class="block-time">
+                      {{
+                        block.appointment.start | date: 'h:mm' : offsetOf(block.appointment.start)
+                      }}
+                    </span>
+                    <span class="block-customer">{{ block.appointment.customerName }}</span>
+                  </span>
+                  <span class="block-service">{{ block.appointment.serviceName }}</span>
+                </button>
+              }
+              @if (column.nowLine !== null) {
+                <div
+                  class="now-line in-lane"
+                  [style.top.px]="column.nowLine"
+                  aria-hidden="true"
+                ></div>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      @if (selected(); as a) {
+        <app-appointment-detail
+          [appointment]="a"
+          [now]="clock()"
+          (closed)="selectedId.set(null)"
+          (changed)="week.reload()"
+        />
+      }
+    </div>
+  }
+</main>

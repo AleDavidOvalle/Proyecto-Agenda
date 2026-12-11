@@ -131,3 +131,25 @@ export interface PanelDay {
   employees: PanelEmployee[];
   appointments: PanelAppointment[];
 }
+
+/** El horario de un empleado en un día de la semana; sin horario si ese día no trabaja. */
+export interface PanelEmployeeDay {
+  date: string;
+  workingIntervals: TimeRange[];
+}
+
+/** Un empleado en la agenda de la semana, con su horario de cada día, de lunes a domingo. */
+export interface PanelWeekEmployee {
+  id: string;
+  name: string;
+  days: PanelEmployeeDay[];
+}
+
+/** La agenda de una semana en el panel (D-22): de lunes (`start`) a domingo (`end`). */
+export interface PanelWeek {
+  start: string;
+  end: string;
+  now: string;
+  employees: PanelWeekEmployee[];
+  appointments: PanelAppointment[];
+}
