@@ -39,7 +39,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     /// Crea un usuario del panel con un correo único, inicia sesión con él y devuelve el token. Por defecto es dueño,
     /// para que pueda usar todo el panel (D-25).
     /// </summary>
-    public async Task<string> LoginAsNewPanelUserAsync(string name = "Ana", StaffRole role = StaffRole.Owner)
+    public async Task<string> LoginAsNewPanelUserAsync(string name = "Ana", StaffRole role = StaffRole.Owner) =>
+        (await CreatePanelUserAndLoginAsync(name, role)).Token;
+
+    /// <summary>Como <see cref="LoginAsNewPanelUserAsync"/>, pero devuelve también el usuario.</summary>
+    public async Task<(StaffUser User, string Token)> CreatePanelUserAndLoginAsync(
+        string name = "Ana", StaffRole role = StaffRole.Owner)
     {
         const string password = "Secreta123!";
         var hasher = Services.GetRequiredService<IPasswordHasher>();
@@ -52,7 +57,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         var response = await CreateClient().PostAsJsonAsync("/api/auth/login", new LoginCommand(user.Email, password));
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<LoginResultDto>())!.AccessToken;
+        return (user, (await response.Content.ReadFromJsonAsync<LoginResultDto>())!.AccessToken);
     }
 
     public AgendaDbContext CreateDbContext() =>

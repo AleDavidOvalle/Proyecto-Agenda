@@ -19,7 +19,7 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             InvalidCredentialsException => StatusCodes.Status401Unauthorized,
             NotFoundException => StatusCodes.Status404NotFound,
             SlotUnavailableException or AppointmentsInTheWayException or ConcurrencyConflictException
-                => StatusCodes.Status409Conflict,
+                or EmailInUseException => StatusCodes.Status409Conflict,
             _ => (int?)null,
         };
 

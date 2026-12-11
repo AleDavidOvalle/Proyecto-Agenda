@@ -39,4 +39,25 @@ public class StaffUserTests
 
         Assert.False(user.IsActive);
     }
+
+    [Fact]
+    public void Update_ChangesEmailNameAndRole_WithTheSameRules()
+    {
+        var user = StaffUser.Create("ana@barberia.com", "Ana", "hash", StaffRole.Staff);
+
+        user.Update(" Sofia@Barberia.com ", " Sofía ", StaffRole.Owner);
+
+        Assert.Equal(("sofia@barberia.com", "Sofía", StaffRole.Owner), (user.Email, user.Name, user.Role));
+        Assert.Throws<DomainException>(() => user.Update("no-es-correo", "Sofía", StaffRole.Owner));
+        Assert.Throws<DomainException>(() => user.Update("sofia@barberia.com", " ", StaffRole.Owner));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1234567")]
+    public void EnsureValidPassword_LessThanEightCharacters_Throws(string password) =>
+        Assert.Throws<DomainException>(() => StaffUser.EnsureValidPassword(password));
+
+    [Fact]
+    public void EnsureValidPassword_EightCharacters_IsAccepted() => StaffUser.EnsureValidPassword("12345678");
 }

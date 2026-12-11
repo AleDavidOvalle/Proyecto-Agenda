@@ -50,6 +50,12 @@ public class PanelRolesApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
             { "PUT", $"/api/panel/employees/{id}/schedule" },
             { "POST", $"/api/panel/employees/{id}/days-off/2027-01-04" },
             { "DELETE", $"/api/panel/employees/{id}/days-off/2027-01-04" },
+            { "GET", "/api/panel/users" },
+            { "POST", "/api/panel/users" },
+            { "PUT", $"/api/panel/users/{id}" },
+            { "PUT", $"/api/panel/users/{id}/password" },
+            { "POST", $"/api/panel/users/{id}/activate" },
+            { "POST", $"/api/panel/users/{id}/deactivate" },
         };
     }
 
