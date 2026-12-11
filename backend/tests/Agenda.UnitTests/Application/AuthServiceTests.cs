@@ -12,7 +12,7 @@ public class AuthServiceTests
 {
     private const string Password = "Secreta123!";
 
-    private readonly FakeUsers _users = new();
+    private readonly FakeStaffUsers _users = new();
     private readonly AuthService _auth;
 
     public AuthServiceTests() => _auth = new AuthService(_users, new FakeHasher(), new FakeTokens());
@@ -78,27 +78,6 @@ public class AuthServiceTests
 
         await Assert.ThrowsAsync<InvalidCredentialsException>(
             () => _auth.LoginAsync(new LoginCommand("ana@barberia.com", Password), default));
-    }
-
-    private sealed class FakeUsers : IStaffUserRepository
-    {
-        public List<StaffUser> Items { get; } = [];
-
-        public Task<StaffUser?> GetByEmailAsync(string normalizedEmail, CancellationToken cancellationToken) =>
-            Task.FromResult(Items.FirstOrDefault(u => u.Email == normalizedEmail));
-
-        public Task<IReadOnlyList<StaffUser>> GetByIdsAsync(
-            IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<StaffUser>>(Items.Where(u => ids.Contains(u.Id)).ToList());
-    }
-
-    private sealed class FakeHasher : IPasswordHasher
-    {
-        public static string HashOf(string password) => $"hash:{password}";
-
-        public string Hash(string password) => HashOf(password);
-
-        public bool Verify(string passwordHash, string password) => passwordHash == HashOf(password);
     }
 
     private sealed class FakeTokens : IAccessTokenIssuer

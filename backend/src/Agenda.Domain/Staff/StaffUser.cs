@@ -23,25 +23,63 @@ public sealed class StaffUser : Entity
     /// <summary>Qué puede hacer en el panel (D-25).</summary>
     public StaffRole Role { get; private set; }
 
+    /// <summary>La contraseña más corta que se acepta al crear un usuario o cambiarle la contraseña (D-26).</summary>
+    public const int MinimumPasswordLength = 8;
+
     private StaffUser() { } // Para EF Core.
 
     public static StaffUser Create(string email, string name, string passwordHash, StaffRole role)
     {
-        if (!Enum.IsDefined(role))
-            throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown role.");
-        if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("El usuario necesita un nombre.");
-        if (string.IsNullOrWhiteSpace(passwordHash))
-            throw new ArgumentException("The password hash is required.", nameof(passwordHash));
+        EnsureKnown(role);
+        EnsureHash(passwordHash);
 
         return new StaffUser
         {
             Email = NormalizeEmail(email),
-            Name = name.Trim(),
+            Name = ValidName(name),
             PasswordHash = passwordHash,
             IsActive = true,
             Role = role,
         };
+    }
+
+    /// <summary>
+    /// La regla de la contraseña, que se revisa antes de calcular el hash: después ya no se puede saber cómo era.
+    /// </summary>
+    public static void EnsureValidPassword(string password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinimumPasswordLength)
+            throw new DomainException($"La contraseña debe tener al menos {MinimumPasswordLength} caracteres.");
+    }
+
+    /// <summary>El dueño cambia los datos de un usuario desde el panel (D-26).</summary>
+    public void Update(string email, string name, StaffRole role)
+    {
+        EnsureKnown(role);
+        Email = NormalizeEmail(email);
+        Name = ValidName(name);
+        Role = role;
+    }
+
+    public void ChangePasswordHash(string passwordHash)
+    {
+        EnsureHash(passwordHash);
+        PasswordHash = passwordHash;
+    }
+
+    private static string ValidName(string name) =>
+        string.IsNullOrWhiteSpace(name) ? throw new DomainException("El usuario necesita un nombre.") : name.Trim();
+
+    private static void EnsureKnown(StaffRole role)
+    {
+        if (!Enum.IsDefined(role))
+            throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown role.");
+    }
+
+    private static void EnsureHash(string passwordHash)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+            throw new ArgumentException("The password hash is required.", nameof(passwordHash));
     }
 
     /// <summary>

@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<PanelQueries>();
         services.AddScoped<PanelAppointmentActions>();
         services.AddScoped<ServiceAdministration>();
+        services.AddScoped<StaffUserAdministration>();
         services.AddScoped<EmployeeAdministration>();
         services.AddScoped<EmployeeScheduleAdministration>();
         services.AddScoped<PendingAppointments>();

@@ -1,3 +1,5 @@
+import { PanelRole } from './auth/auth-session';
+
 // Los contratos de la API (los DTOs del backend). Las horas llegan en la zona horaria del negocio, con su
 // desfase, por ejemplo "2026-12-10T09:00:00-05:00".
 
@@ -53,6 +55,24 @@ export interface EmployeeSchedule {
 }
 
 /** Lo que se envía para crear o editar un servicio. */
+/** Un usuario del panel como lo ve el dueño (D-26); `isYou` marca a quien está consultando. */
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: PanelRole;
+  isActive: boolean;
+  isYou: boolean;
+}
+
+/** Crear un usuario lleva contraseña inicial; editarlo, no (la contraseña se cambia aparte). */
+export interface SaveUser {
+  name: string;
+  email: string;
+  role: PanelRole;
+  password?: string;
+}
+
 export interface SaveService {
   name: string;
   durationMinutes: number;

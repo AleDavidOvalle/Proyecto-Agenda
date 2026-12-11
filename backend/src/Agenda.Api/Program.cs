@@ -3,7 +3,9 @@ using Agenda.Api.Errors;
 using Agenda.Api.OpenApi;
 using Agenda.Api.Realtime;
 using Agenda.Application;
+using System.Security.Claims;
 using Agenda.Application.Abstractions;
+using Agenda.Application.Auth;
 using Agenda.Application.Common;
 using Agenda.Domain.Staff;
 using Agenda.Infrastructure;
@@ -44,6 +46,26 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // token en la URL (?access_token=...). Solo se acepta así en /hubs; el resto de la API exige el encabezado.
         options.Events = new JwtBearerEvents
         {
+            // D-26: la firma dice quién es, pero no si sigue activo ni qué rol tiene hoy. Se pregunta en cada petición
+            // (una búsqueda por clave primaria): un usuario desactivado recibe 401, y el rol que vale es el de la base,
+            // no el que se escribió en el token al iniciar sesión.
+            OnTokenValidated = async context =>
+            {
+                var auth = context.HttpContext.RequestServices.GetRequiredService<AuthService>();
+                var role = context.Principal is { } principal && Guid.TryParse(principal.FindFirstValue("sub"), out var id)
+                    ? await auth.GetCurrentRoleAsync(id, context.HttpContext.RequestAborted)
+                    : null;
+                if (role is null)
+                {
+                    context.Fail("The user no longer exists or is deactivated.");
+                    return;
+                }
+
+                var identity = (ClaimsIdentity)context.Principal!.Identity!;
+                foreach (var stale in identity.FindAll(PanelClaims.Role).ToList())
+                    identity.RemoveClaim(stale);
+                identity.AddClaim(new Claim(PanelClaims.Role, role.Value.ToString()));
+            },
             OnMessageReceived = context =>
             {
                 var token = context.Request.Query["access_token"];

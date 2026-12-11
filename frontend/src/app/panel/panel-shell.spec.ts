@@ -29,6 +29,7 @@ describe('PanelShell', () => {
       ['calendar_month Agenda', '/panel'],
       ['content_cut Servicios', '/panel/servicios'],
       ['group Empleados', '/panel/empleados'],
+      ['manage_accounts Usuarios', '/panel/usuarios'],
     ]);
     expect(element.textContent).toContain('Administrador');
     expect(element.textContent).toContain('Dueño');

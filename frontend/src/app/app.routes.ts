@@ -46,6 +46,12 @@ export const routes: Routes = [
         loadComponent: () => import('./panel/employees-page').then((m) => m.EmployeesPage),
       },
       {
+        path: 'usuarios',
+        title: 'Panel · Usuarios',
+        canActivate: [ownerGuard],
+        loadComponent: () => import('./panel/users-page').then((m) => m.UsersPage),
+      },
+      {
         path: 'empleados/:id/horario',
         title: 'Panel · Horario',
         canActivate: [ownerGuard],
