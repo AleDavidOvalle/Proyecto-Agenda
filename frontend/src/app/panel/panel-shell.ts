@@ -160,6 +160,13 @@ export class PanelShell {
       ownerOnly: true,
     },
     { path: '/panel/empleados', label: 'Empleados', icon: 'group', exact: false, ownerOnly: true },
+    {
+      path: '/panel/usuarios',
+      label: 'Usuarios',
+      icon: 'manage_accounts',
+      exact: false,
+      ownerOnly: true,
+    },
   ];
 
   /** El personal solo ve la agenda: las secciones de configuración no se muestran (D-25). */

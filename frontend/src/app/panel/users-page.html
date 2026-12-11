@@ -1,0 +1,93 @@
+<main class="page">
+  <header class="header">
+    <div>
+      <p class="eyebrow">Configuración</p>
+      <h1 class="display title">Usuarios</h1>
+      <p class="lead">
+        Quién puede entrar al panel. El personal usa la agenda; el dueño, además, configura el
+        negocio. Un usuario desactivado ya no puede iniciar sesión.
+      </p>
+    </div>
+    <button mat-flat-button (click)="create()" [disabled]="busyId() !== null">
+      <mat-icon>person_add</mat-icon> Nuevo usuario
+    </button>
+  </header>
+
+  @if (error(); as message) {
+    <p class="banner" role="alert"><mat-icon>error</mat-icon> {{ message }}</p>
+  }
+
+  @if (users.error()) {
+    <div class="message surface-card" role="alert">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No pudimos cargar los usuarios.</p>
+      <button mat-stroked-button (click)="users.reload()">Reintentar</button>
+    </div>
+  } @else if (!users.hasValue()) {
+    <mat-spinner diameter="40" class="spinner" />
+  } @else {
+    <section class="list surface-card" aria-label="Usuarios">
+      <div class="row head" aria-hidden="true">
+        <span>Usuario</span>
+        <span>Rol</span>
+        <span>Acceso</span>
+        <span></span>
+      </div>
+      @for (user of users.value(); track user.id) {
+        <div class="row" [class.inactive]="!user.isActive">
+          <span class="name">
+            <span class="icon"><mat-icon>person</mat-icon></span>
+            <span class="who">
+              <span>
+                {{ user.name }}
+                @if (user.isYou) {
+                  <span class="you">Tú</span>
+                }
+              </span>
+              <span class="email">{{ user.email }}</span>
+            </span>
+          </span>
+          <span class="role" [attr.data-role]="user.role">{{ roleLabel(user.role) }}</span>
+          <span
+            [matTooltip]="user.isYou ? 'No puedes desactivar tu propio usuario.' : ''"
+            class="toggle"
+          >
+            <mat-slide-toggle
+              [checked]="user.isActive"
+              [disabled]="busyId() !== null || user.isYou"
+              (change)="setActive(user, $event)"
+              [attr.aria-label]="(user.isActive ? 'Desactivar a ' : 'Activar a ') + user.name"
+            >
+              {{ user.isActive ? 'Activo' : 'Inactivo' }}
+            </mat-slide-toggle>
+          </span>
+          <span class="actions">
+            <button
+              mat-icon-button
+              class="password"
+              (click)="changePassword(user)"
+              [disabled]="busyId() !== null"
+              [attr.aria-label]="'Cambiar la contraseña de ' + user.name"
+              matTooltip="Cambiar contraseña"
+            >
+              <mat-icon>key</mat-icon>
+            </button>
+            <button
+              mat-icon-button
+              class="edit"
+              (click)="edit(user)"
+              [disabled]="busyId() !== null"
+              [attr.aria-label]="'Editar a ' + user.name"
+              matTooltip="Editar"
+            >
+              <mat-icon>edit</mat-icon>
+            </button>
+          </span>
+        </div>
+      }
+    </section>
+    <p class="footnote">
+      {{ activeCount() }} de {{ users.value().length }} usuarios pueden iniciar sesión.
+    </p>
+  }
+</main>

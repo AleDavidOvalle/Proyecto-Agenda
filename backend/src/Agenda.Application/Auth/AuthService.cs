@@ -35,4 +35,14 @@ public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hash
         var token = tokens.Issue(user);
         return new LoginResultDto(token.Token, token.ExpiresAt, user.Name, user.Role.ToString());
     }
+
+    /// <summary>
+    /// El rol actual del usuario del token, o null si ya no existe o está desactivado (D-26). La API lo pregunta en cada
+    /// petición: así un cambio de rol o una desactivación se notan de inmediato, no cuando vence el token.
+    /// </summary>
+    public async Task<StaffRole?> GetCurrentRoleAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await users.GetAsync(userId, cancellationToken);
+        return user is { IsActive: true } ? user.Role : null;
+    }
 }
