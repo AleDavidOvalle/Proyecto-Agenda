@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 263 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 275 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -23,7 +23,8 @@ base real.
 
 **El negocio** (panel con login)
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
-  una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente.
+  una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
+  reservó, quién le cambió el estado y cuándo.
 - Ve la semana de un empleado a la vez, de lunes a domingo: su horario y sus días libres, sus citas y cuántas tiene.
   Cada día lleva a su vista de día.
 - La agenda se actualiza sola cuando un cliente reserva o cancela (SignalR).
@@ -59,6 +60,10 @@ base real.
   la vez, o el cliente cancela justo cuando se encola su recordatorio, el segundo cambio no se guarde (D-23). Las
   pruebas provocan esa carrera a propósito, con una bandeja de salida que guarda otro cambio en el instante justo
   ([`ConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConcurrencyApiTests.cs)).
+- **Cada cambio de estado queda en el historial de la cita.** El único método de la entidad que cambia el estado
+  también agrega la fila al historial, así que ningún cambio se puede saltar el registro
+  ([`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs), D-24). Quién lo hizo sale del token,
+  no de lo que manda el panel.
 - **Las reglas de negocio viven en el dominio.**
   [`AvailabilityCalculator.cs`](backend/src/Agenda.Domain/Scheduling/AvailabilityCalculator.cs) calcula los turnos
   libres y [`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs) decide qué cambios de estado se
@@ -104,7 +109,7 @@ backend/
     Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
     Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (90 pruebas con Vitest)
+frontend/                   Angular: página de reservas y panel del negocio (94 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -159,8 +164,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 173 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 51 pruebas
+cd backend && dotnet test     # 181 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 94 pruebas
 ```
 
 ## API
@@ -211,7 +216,6 @@ El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesita
 
 - **Roles en el panel:** cualquier usuario puede configurar el negocio, y si dos personas editan lo mismo a la vez se
   guarda lo último (D-21).
-- **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
