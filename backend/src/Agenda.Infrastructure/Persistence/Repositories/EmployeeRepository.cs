@@ -1,4 +1,5 @@
 using Agenda.Application.Abstractions;
+using Agenda.Application.Common;
 using Agenda.Domain.Employees;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,7 +18,18 @@ internal sealed class EmployeeRepository(AgendaDbContext db) : IEmployeeReposito
 
     public void Add(Employee employee) => db.Employees.Add(employee);
 
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // La versión que mandó el panel ya no es la de la fila: alguien guardó primero (D-27).
+            throw new ConcurrencyConflictException(ConcurrencyConflictException.ConfigurationChanged);
+        }
+    }
 
     // ServiceIds se guarda como JSON; EF Core traduce el Contains a OPENJSON en SQL Server.
     public async Task<IReadOnlyList<Employee>> GetActiveOfferingAsync(Guid serviceId, CancellationToken cancellationToken) =>

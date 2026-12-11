@@ -8,8 +8,15 @@ import { AdminService, SaveService } from '../core/api-models';
 import { ServicesPage } from './services-page';
 
 const services = (): AdminService[] => [
-  { id: 's1', name: 'Corte de cabello', durationMinutes: 30, price: 25000, isActive: true },
-  { id: 's2', name: 'Tinte', durationMinutes: 90, price: 80000, isActive: false },
+  {
+    id: 's1',
+    name: 'Corte de cabello',
+    durationMinutes: 30,
+    price: 25000,
+    isActive: true,
+    version: 'v1',
+  },
+  { id: 's2', name: 'Tinte', durationMinutes: 90, price: 80000, isActive: false, version: 'v1' },
 ];
 
 describe('ServicesPage', () => {
@@ -65,7 +72,7 @@ describe('ServicesPage', () => {
     const request = http.expectOne({ method: 'POST', url: '/api/panel/services' });
     expect(request.request.body).toEqual(dialogResult);
     request.flush(
-      { id: 's3', ...dialogResult, isActive: true },
+      { id: 's3', ...dialogResult, isActive: true, version: 'v1' },
       { status: 201, statusText: 'Created' },
     );
     await afterTheRequest();
@@ -86,7 +93,10 @@ describe('ServicesPage', () => {
     rows()[0].querySelector<HTMLButtonElement>('button.edit')!.click();
     await afterTheRequest();
 
-    http.expectOne({ method: 'PUT', url: '/api/panel/services/s1' }).flush({});
+    const request = http.expectOne({ method: 'PUT', url: '/api/panel/services/s1' });
+    // Con la versión que se leyó (D-27).
+    expect(request.request.body).toEqual({ ...dialogResult, version: 'v1' });
+    request.flush({});
     await afterTheRequest();
     http.expectOne('/api/panel/services').flush(services());
   });

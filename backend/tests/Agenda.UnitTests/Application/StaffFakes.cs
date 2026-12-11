@@ -31,6 +31,19 @@ internal sealed class FakeStaffUsers : IStaffUserRepository
     }
 }
 
+/// <summary>
+/// Versiones en memoria (D-27): todas valen "v1". La comparación de verdad la hace SQL Server y se prueba en las
+/// pruebas de integración; aquí solo se anota qué versión se esperó.
+/// </summary>
+internal sealed class FakeVersions : Agenda.Application.Abstractions.IEntityVersions
+{
+    public List<string?> Expected { get; } = [];
+
+    public string Of(Agenda.Domain.Common.Entity entity) => "v1";
+
+    public void Expect(Agenda.Domain.Common.Entity entity, string? version) => Expected.Add(version);
+}
+
 /// <summary>Un "hash" que se puede leer en las pruebas: el formato importa, no la criptografía.</summary>
 internal sealed class FakeHasher : IPasswordHasher
 {

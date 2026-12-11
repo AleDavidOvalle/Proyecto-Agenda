@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IAppointmentRepository, AppointmentRepository>();
         services.AddScoped<IStaffUserRepository, StaffUserRepository>();
+        services.AddScoped<IEntityVersions, EntityVersions>();
 
         services.AddSingleton(jwtOptions);
         services.AddSingleton<IPasswordHasher, PasswordHasher>();

@@ -14,6 +14,7 @@ const schedule: EmployeeSchedule = {
     { day: 6, start: '08:00:00', end: '12:00:00', breaks: [] },
   ],
   daysOff: [],
+  version: 'v1',
 };
 
 describe('schedule-form', () => {

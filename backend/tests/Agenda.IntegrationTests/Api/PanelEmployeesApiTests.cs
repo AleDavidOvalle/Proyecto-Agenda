@@ -101,9 +101,10 @@ public class PanelEmployeesApiTests(ApiFactory factory) : IClassFixture<ApiFacto
         var panel = await PanelClientAsync();
         var (employee, oldService, _) = await SeedEmployeeAsync();
         var newService = await SeedServiceAsync();
+        var read = (await panel.GetFromJsonAsync<List<AdminEmployeeDto>>("/api/panel/employees"))!.Single(e => e.Id == employee.Id);
 
         var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}",
-            new SaveEmployeeCommand("Laura Gómez", [newService.Id]));
+            new SaveEmployeeCommand("Laura Gómez", [newService.Id], read.Version));
 
         response.EnsureSuccessStatusCode();
         var all = await panel.GetFromJsonAsync<List<AdminEmployeeDto>>("/api/panel/employees");

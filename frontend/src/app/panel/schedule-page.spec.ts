@@ -21,6 +21,7 @@ const schedule = (): EmployeeSchedule => ({
     },
   ],
   daysOff: ['2026-12-24'],
+  version: 'v1',
 });
 
 describe('SchedulePage', () => {
@@ -101,6 +102,7 @@ describe('SchedulePage', () => {
         },
         { day: 2, start: '09:00:00', end: '18:00:00', breaks: [] },
       ],
+      version: 'v1', // La del horario que se leyó (D-27).
     });
     request.flush(schedule());
     await afterTheRequest();

@@ -56,7 +56,12 @@ export class ServicesPage {
     if (command) {
       await this.run(
         service.id,
-        () => this.http.put(`/api/panel/services/${service.id}`, command),
+        // Con la versión que se leyó: si alguien guardó antes, la API responde 409 (D-27).
+        () =>
+          this.http.put(`/api/panel/services/${service.id}`, {
+            ...command,
+            version: service.version,
+          }),
         'Cambios guardados.',
       );
     }
