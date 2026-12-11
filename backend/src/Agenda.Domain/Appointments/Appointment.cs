@@ -9,6 +9,7 @@ public sealed class Appointment : Entity
 {
     private readonly List<AppointmentSlot> _slots = [];
     private readonly List<IssuedCancellationCode> _cancellationCodes = [];
+    private readonly List<AppointmentStatusChange> _history = [];
 
     public Guid EmployeeId { get; private set; }
 
@@ -33,6 +34,9 @@ public sealed class Appointment : Entity
 
     /// <summary>Cuándo se puso el recordatorio en la bandeja de salida. Marca que ya no hay que volver a mandarlo.</summary>
     public DateTime? ReminderQueuedUtc { get; private set; }
+
+    /// <summary>Cada cambio de estado, con quién lo hizo y cuándo (D-24). El primero es la reserva.</summary>
+    public IReadOnlyCollection<AppointmentStatusChange> History => _history.AsReadOnly();
 
     /// <summary>Los bloques de 15 minutos que ocupa la cita (D-03).</summary>
     public IReadOnlyCollection<AppointmentSlot> Slots => _slots.AsReadOnly();
@@ -66,6 +70,7 @@ public sealed class Appointment : Entity
             Customer = customer,
             Status = AppointmentStatus.Confirmed,
         };
+        appointment._history.Add(new AppointmentStatusChange(AppointmentStatus.Confirmed, nowUtc, staffUserId: null));
 
         var reminderDue = startUtc - BookingPolicy.ReminderLeadTime;
         appointment.ReminderDueUtc = reminderDue > nowUtc ? reminderDue : null;
@@ -111,35 +116,45 @@ public sealed class Appointment : Entity
         if (nowUtc > StartUtc - BookingPolicy.CustomerCancellationLimit)
             throw new DomainException("Solo puedes cancelar hasta 2 horas antes de la cita.");
 
-        Cancel();
+        Cancel(nowUtc, staffUserId: null);
     }
 
-    /// <summary>El negocio puede cancelar en cualquier momento (por ejemplo, si el empleado se enferma).</summary>
-    public void CancelByBusiness()
+    /// <summary>
+    /// El negocio puede cancelar en cualquier momento (por ejemplo, si el empleado se enferma).
+    /// <paramref name="staffUserId"/> es quien lo hizo, para el historial.
+    /// </summary>
+    public void CancelByBusiness(Guid staffUserId, DateTime nowUtc)
     {
         EnsureConfirmed();
-        Cancel();
+        Cancel(nowUtc, staffUserId);
     }
 
-    public void MarkAttended(DateTime nowUtc)
-    {
-        EnsureConfirmed();
-        EnsureStarted(nowUtc);
-        Status = AppointmentStatus.Attended;
-    }
-
-    public void MarkNoShow(DateTime nowUtc)
+    public void MarkAttended(Guid staffUserId, DateTime nowUtc)
     {
         EnsureConfirmed();
         EnsureStarted(nowUtc);
-        Status = AppointmentStatus.NoShow;
+        ChangeStatus(AppointmentStatus.Attended, nowUtc, staffUserId);
     }
 
-    private void Cancel()
+    public void MarkNoShow(Guid staffUserId, DateTime nowUtc)
     {
-        Status = AppointmentStatus.Cancelled;
+        EnsureConfirmed();
+        EnsureStarted(nowUtc);
+        ChangeStatus(AppointmentStatus.NoShow, nowUtc, staffUserId);
+    }
+
+    private void Cancel(DateTime nowUtc, Guid? staffUserId)
+    {
+        ChangeStatus(AppointmentStatus.Cancelled, nowUtc, staffUserId);
         foreach (var slot in _slots)
             slot.Release();
+    }
+
+    // El único lugar donde cambia el estado: así ningún cambio queda fuera del historial.
+    private void ChangeStatus(AppointmentStatus status, DateTime nowUtc, Guid? staffUserId)
+    {
+        Status = status;
+        _history.Add(new AppointmentStatusChange(status, nowUtc, staffUserId));
     }
 
     // Atendida, no asistió y cancelada son estados finales: de ahí la cita ya no cambia.

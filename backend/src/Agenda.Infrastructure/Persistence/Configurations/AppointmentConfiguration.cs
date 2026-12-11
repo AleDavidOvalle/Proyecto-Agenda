@@ -1,6 +1,7 @@
 using Agenda.Domain.Appointments;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
+using Agenda.Domain.Staff;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -30,6 +31,17 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
             codes.WithOwner().HasForeignKey("AppointmentId");
             codes.HasKey("AppointmentId", nameof(IssuedCancellationCode.Hash));
             codes.Property(c => c.Hash).HasMaxLength(64);
+        });
+
+        // D-24: el historial de estados, en su propia tabla. Una fila por cambio; nunca se actualiza ni se borra.
+        builder.OwnsMany(a => a.History, history =>
+        {
+            history.ToTable("AppointmentStatusChanges");
+            history.WithOwner().HasForeignKey("AppointmentId");
+            history.Property<int>("Id").ValueGeneratedOnAdd();
+            history.HasKey("Id");
+            history.Property(c => c.Status).HasConversion<string>().HasMaxLength(20);
+            history.HasOne<StaffUser>().WithMany().HasForeignKey(c => c.StaffUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.HasOne<Employee>().WithMany().HasForeignKey(a => a.EmployeeId).OnDelete(DeleteBehavior.Restrict);

@@ -33,6 +33,7 @@ const appointment = (
     customerName,
     customerEmail: 'ana@correo.com',
     customerPhone: '3001234567',
+    history: [],
   }) as PanelAppointment;
 
 /** Trabaja de 9:00 a 18:00 de lunes a sábado; el domingo, no. */

@@ -98,6 +98,76 @@
   color: var(--mat-sys-error);
 }
 
+.history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
+}
+
+.history-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  font: var(--mat-sys-label-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.history-title mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+/* Una línea por cambio, unidas por un trazo vertical: se lee de arriba (la reserva) hacia abajo. */
+.history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-list li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 0 0 12px 20px;
+}
+
+.history-list li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mat-sys-primary);
+}
+
+.history-list li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 16px;
+  bottom: 0;
+  width: 2px;
+  background: var(--app-border);
+}
+
+.history-list li:last-child {
+  padding-bottom: 0;
+}
+
+.history-list time,
+.history-empty {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.history-empty {
+  margin: 0;
+}
+
 .status {
   padding: 4px 10px;
   border-radius: 999px;

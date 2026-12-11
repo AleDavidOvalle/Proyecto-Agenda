@@ -97,6 +97,13 @@ export interface ProblemDetails {
 }
 
 /** Una cita como la ve el negocio en el panel, con los datos de contacto del cliente. */
+/** Un cambio de estado de una cita (D-24); `staffUserName` es null si lo hizo el cliente. */
+export interface PanelStatusChange {
+  at: string;
+  status: string;
+  staffUserName: string | null;
+}
+
 export interface PanelAppointment {
   id: string;
   start: string;
@@ -109,6 +116,8 @@ export interface PanelAppointment {
   customerName: string;
   customerEmail: string;
   customerPhone: string;
+  /** Del cambio más viejo al más nuevo; el primero es la reserva. */
+  history: PanelStatusChange[];
 }
 
 /** Un rango de horas del día en la hora del negocio: "09:00:00". */
