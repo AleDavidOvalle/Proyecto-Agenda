@@ -1,3 +1,4 @@
+using Agenda.Api.Auth;
 using Agenda.Application.Panel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,7 @@ public sealed class PanelAppointmentsController(PanelAppointmentActions actions)
     [HttpPost("attended")]
     public async Task<IActionResult> MarkAttended(Guid id, CancellationToken cancellationToken)
     {
-        await actions.MarkAttendedAsync(id, cancellationToken);
+        await actions.MarkAttendedAsync(id, User.StaffUserId(), cancellationToken);
         return NoContent();
     }
 
@@ -29,7 +30,7 @@ public sealed class PanelAppointmentsController(PanelAppointmentActions actions)
     [HttpPost("no-show")]
     public async Task<IActionResult> MarkNoShow(Guid id, CancellationToken cancellationToken)
     {
-        await actions.MarkNoShowAsync(id, cancellationToken);
+        await actions.MarkNoShowAsync(id, User.StaffUserId(), cancellationToken);
         return NoContent();
     }
 
@@ -37,7 +38,7 @@ public sealed class PanelAppointmentsController(PanelAppointmentActions actions)
     [HttpPost("cancel")]
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {
-        await actions.CancelAsync(id, cancellationToken);
+        await actions.CancelAsync(id, User.StaffUserId(), cancellationToken);
         return NoContent();
     }
 }

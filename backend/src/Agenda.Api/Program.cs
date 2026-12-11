@@ -35,6 +35,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     {
         options.TokenValidationParameters = jwtOptions.CreateValidationParameters();
 
+        // Los claims quedan con el nombre que tienen en el token ("sub", "name"), sin traducirlos a los de .NET.
+        options.MapInboundClaims = false;
+
         // El navegador no deja poner el encabezado Authorization al abrir un WebSocket, así que SignalR manda el
         // token en la URL (?access_token=...). Solo se acepta así en /hubs; el resto de la API exige el encabezado.
         options.Events = new JwtBearerEvents

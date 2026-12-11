@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Agenda.Application.Availability;
+using Agenda.Application.Panel;
 using Agenda.Domain.Appointments;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
@@ -44,11 +45,12 @@ public class PanelAppointmentStatusApiTests(ApiFactory factory) : IClassFixture<
         return appointment;
     }
 
-    private async Task<HttpResponseMessage> PostAsync(Guid id, string action, bool authenticated = true)
+    private async Task<HttpResponseMessage> PostAsync(
+        Guid id, string action, bool authenticated = true, string userName = "Ana")
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/panel/appointments/{id}/{action}");
         if (authenticated)
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await factory.LoginAsNewPanelUserAsync());
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await factory.LoginAsNewPanelUserAsync(userName));
         return await _client.SendAsync(request);
     }
 
@@ -121,6 +123,29 @@ public class PanelAppointmentStatusApiTests(ApiFactory factory) : IClassFixture<
         await using var db = factory.CreateDbContext();
         var email = await db.OutboxEmails.SingleAsync(e => e.To == appointment.Customer.Email);
         Assert.StartsWith("Tu cita fue cancelada: Corte", email.Subject);
+    }
+
+    [Fact]
+    public async Task TheAgenda_ShowsWhoChangedTheStatusAndWhen()
+    {
+        // D-24: la reserva la hizo el cliente (sin usuario) y el cambio, la persona del panel que inició sesión.
+        var appointment = await SeedAsync(hoursFromNow: -1);
+        var before = DateTimeOffset.UtcNow;
+
+        await PostAsync(appointment.Id, "no-show", userName: "Marta");
+
+        var date = DateOnly.FromDateTime(new DateTimeOffset(appointment.StartUtc, TimeSpan.Zero).ToOffset(BogotaOffset).DateTime);
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/panel/agenda?date={date:yyyy-MM-dd}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await factory.LoginAsNewPanelUserAsync());
+        var day = await (await _client.SendAsync(request)).Content.ReadFromJsonAsync<PanelDayDto>();
+
+        var history = day!.Appointments.Single(a => a.Id == appointment.Id).History;
+        Assert.Equal(
+            [("Confirmed", (string?)null), ("NoShow", "Marta")],
+            history.Select(c => (c.Status, c.StaffUserName)));
+        Assert.Equal(new DateTimeOffset(appointment.StartUtc.AddDays(-3), TimeSpan.Zero), history[0].At);
+        Assert.Equal(BogotaOffset, history[1].At.Offset);
+        Assert.InRange(history[1].At, before, DateTimeOffset.UtcNow);
     }
 
     [Fact]
