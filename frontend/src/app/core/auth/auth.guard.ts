@@ -8,3 +8,10 @@ import { AuthSession } from './auth-session';
  */
 export const authGuard: CanActivateFn = () =>
   inject(AuthSession).isAuthenticated() || inject(Router).createUrlTree(['/panel/login']);
+
+/**
+ * La configuración del negocio es solo del dueño (D-25): el personal que llega a esas rutas (por un link o escribiendo
+ * la dirección) vuelve a la agenda. También aquí quien protege los datos es la API, con un 403.
+ */
+export const ownerGuard: CanActivateFn = () =>
+  inject(AuthSession).isOwner() || inject(Router).createUrlTree(['/panel']);

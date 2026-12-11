@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guard';
+import { authGuard, ownerGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
   {
@@ -36,16 +36,19 @@ export const routes: Routes = [
       {
         path: 'servicios',
         title: 'Panel · Servicios',
+        canActivate: [ownerGuard],
         loadComponent: () => import('./panel/services-page').then((m) => m.ServicesPage),
       },
       {
         path: 'empleados',
         title: 'Panel · Empleados',
+        canActivate: [ownerGuard],
         loadComponent: () => import('./panel/employees-page').then((m) => m.EmployeesPage),
       },
       {
         path: 'empleados/:id/horario',
         title: 'Panel · Horario',
+        canActivate: [ownerGuard],
         loadComponent: () => import('./panel/schedule-page').then((m) => m.SchedulePage),
       },
     ],

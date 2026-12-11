@@ -20,10 +20,15 @@ public sealed class StaffUser : Entity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>Qué puede hacer en el panel (D-25).</summary>
+    public StaffRole Role { get; private set; }
+
     private StaffUser() { } // Para EF Core.
 
-    public static StaffUser Create(string email, string name, string passwordHash)
+    public static StaffUser Create(string email, string name, string passwordHash, StaffRole role)
     {
+        if (!Enum.IsDefined(role))
+            throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown role.");
         if (string.IsNullOrWhiteSpace(name))
             throw new DomainException("El usuario necesita un nombre.");
         if (string.IsNullOrWhiteSpace(passwordHash))
@@ -35,6 +40,7 @@ public sealed class StaffUser : Entity
             Name = name.Trim(),
             PasswordHash = passwordHash,
             IsActive = true,
+            Role = role,
         };
     }
 

@@ -17,6 +17,9 @@ public static class DevelopmentSeeder
     public const string AdminEmail = "admin@barberia.com";
     public const string AdminPassword = "Agenda2026!";
 
+    /// <summary>Un usuario del personal (D-25), con la misma contraseña, para probar el panel sin la configuración.</summary>
+    public const string StaffEmail = "recepcion@barberia.com";
+
     public static async Task SeedDevelopmentDataAsync(this IServiceProvider services)
     {
         await using var scope = services.CreateAsyncScope();
@@ -27,10 +30,16 @@ public static class DevelopmentSeeder
         if (!await db.Services.AnyAsync())
             SeedBarbershop(db);
 
-        if (!await db.StaffUsers.AnyAsync())
+        // Por correo y no "si no hay usuarios": así una base de antes de D-25 también recibe al usuario del personal.
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        foreach (var (email, name, role) in new[]
+                 {
+                     (AdminEmail, "Administrador", StaffRole.Owner),
+                     (StaffEmail, "Recepción", StaffRole.Staff),
+                 })
         {
-            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-            db.Add(StaffUser.Create(AdminEmail, "Administrador", hasher.Hash(AdminPassword)));
+            if (!await db.StaffUsers.AnyAsync(u => u.Email == email))
+                db.Add(StaffUser.Create(email, name, hasher.Hash(AdminPassword), role));
         }
 
         await db.SaveChangesAsync();

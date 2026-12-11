@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 275 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 303 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -22,6 +22,8 @@ base real.
   hasta 2 horas antes de la cita.
 
 **El negocio** (panel con login)
+- Tiene dos roles: el dueño usa todo el panel y el personal solo la agenda (ver la del día y la semana y cambiar el
+  estado de las citas). Al personal no le aparecen las secciones de configuración, y la API le responde 403 si las pide.
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
   reservó, quién le cambió el estado y cuándo.
@@ -109,7 +111,7 @@ backend/
     Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
     Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (94 pruebas con Vitest)
+frontend/                   Angular: página de reservas y panel del negocio (99 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -131,7 +133,7 @@ docker compose up --build
 | Qué | Dónde |
 | --- | --- |
 | Página de reservas | http://localhost:8080 |
-| Panel del negocio | http://localhost:8080/panel (`admin@barberia.com` / `Agenda2026!`) |
+| Panel del negocio | http://localhost:8080/panel: dueño `admin@barberia.com`, personal `recepcion@barberia.com`; los dos con `Agenda2026!` |
 | Correos que envía la API (Mailpit) | http://localhost:8025 |
 | Swagger | http://localhost:8080/swagger |
 
@@ -164,8 +166,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 181 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 94 pruebas
+cd backend && dotnet test     # 204 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 99 pruebas
 ```
 
 ## API
@@ -214,8 +216,10 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Roles en el panel:** cualquier usuario puede configurar el negocio, y si dos personas editan lo mismo a la vez se
-  guarda lo último (D-21).
+- **Usuarios del panel:** hay roles (D-25), pero todavía no se pueden crear usuarios ni cambiarles el rol desde el
+  panel. Un cambio de rol o una desactivación solo se nota cuando el token vence (8 horas).
+- **Ediciones al mismo tiempo:** si dos personas editan lo mismo de la configuración a la vez, se guarda lo último
+  (D-21).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
