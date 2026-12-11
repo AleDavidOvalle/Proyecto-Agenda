@@ -205,7 +205,7 @@ link para reservar otra: sin ese aviso llegaría a una cita que ya no existe. El
 misma transacción que la cancelación (D-14). Después de cada cambio, los demás paneles abiertos en ese día se
 actualizan por SignalR (D-13). En el panel, "Atendida" y "No asistió" quedan desactivados hasta la hora de la cita, y
 cancelar pide confirmación porque no se puede deshacer; si alguien se salta la pantalla, la API responde 400. No se
-guarda quién hizo cada cambio: un registro de auditoría queda como mejora futura.
+guarda quién hizo cada cambio: un registro de auditoría queda como mejora futura (se hizo en D-24).
 
 ## D-21 · El negocio configura servicios, empleados y horarios desde el panel
 Las reglas ya estaban en el dominio (nombre, duración en bloques de 15 minutos, precio, horario por día, descansos
@@ -294,3 +294,31 @@ antes, esas pruebas fallan.
 Sigue habiendo un caso que no es una carrera: si el cliente cancela después de que el recordatorio se encoló, pero
 antes de que la bandeja lo envíe (máximo unos 10 segundos), el recordatorio sale. Cuando se encoló, la cita sí estaba
 confirmada; es igual que cancelar justo después de recibirlo.
+
+## D-24 · Cada cita guarda el historial de sus estados: qué, cuándo y quién
+La D-20 dejó pendiente saber quién cambió el estado de una cita. Ahora cada cita tiene un historial
+(`AppointmentStatusChange`): una fila por cambio, con el estado en que quedó, la hora (UTC) y el usuario del panel que
+lo hizo, o ninguno si fue el cliente. La reserva es la primera fila: la cita queda confirmada por el cliente. Las filas
+solo se agregan; ninguna se actualiza ni se borra (regla 6).
+
+El historial es parte de la entidad y se escribe en el mismo método que cambia el estado (`ChangeStatus`), que es
+privado: no hay forma de cambiar el estado sin dejar la fila. Por eso los métodos del negocio piden ahora quién hace el
+cambio (`CancelByBusiness(staffUserId, nowUtc)`, `MarkAttended` y `MarkNoShow` igual) y los del cliente no. Se guarda
+en su propia tabla (`AppointmentStatusChanges`), como los bloques y los códigos (D-03, D-15). Agregar una fila no cambia
+la versión de la cita (D-23), pero todo cambio de estado actualiza la fila de la cita, así que la concurrencia
+optimista sigue cubriéndolo: si dos cambios chocan, ninguno de los dos deja historial a medias.
+
+Quién hizo el cambio sale del claim `sub` del token (D-10), no de algo que mande el panel: así nadie puede firmar un
+cambio a nombre de otro. La API ya no traduce los claims a los nombres largos de .NET (`MapInboundClaims = false`), para
+leer `sub` tal cual viene en el token.
+
+Se descartó una tabla de auditoría genérica, llenada por EF con cada columna que cambia en cualquier tabla: registra
+todo, pero dice "Status pasó de Confirmed a Cancelled", no "Cancelada por Marta", y quedaría por fuera del dominio,
+sin pruebas de sus reglas. Solo se registran los cambios de estado; el recordatorio no, porque no cambia la cita para
+el negocio.
+
+El panel muestra el historial en el detalle de la cita, del más viejo al más nuevo ("Reservada por el cliente",
+"Cancelada por Marta Ruiz"), con la hora en la zona del negocio. Viene en la misma respuesta de la agenda, con el
+nombre de cada usuario ya buscado: abrir el detalle no pide nada más, y después de un cambio la agenda se vuelve a
+pedir y llega con la fila nueva. Las citas guardadas antes de esta migración no tienen historial y el panel lo dice. No
+se reconstruye: de esas citas no se sabe quién hizo cada cambio, e inventarlo sería peor que no tenerlo.
