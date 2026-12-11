@@ -54,6 +54,11 @@ internal sealed class AppointmentRepository(AgendaDbContext db) : IAppointmentRe
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // La versión de la cita ya no es la que se leyó: otro cambio se guardó primero (D-23).
+            throw new ConcurrencyConflictException();
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException
                                            { Number: UniqueIndexViolation or UniqueConstraintViolation })
         {
