@@ -72,7 +72,11 @@ export class EmployeesPage {
     if (command) {
       await this.run(
         employee.id,
-        this.http.put(`/api/panel/employees/${employee.id}`, command),
+        // Con la versión que se leyó: si alguien guardó antes, la API responde 409 (D-27).
+        this.http.put(`/api/panel/employees/${employee.id}`, {
+          ...command,
+          version: employee.version,
+        }),
         'Cambios guardados.',
       );
     }

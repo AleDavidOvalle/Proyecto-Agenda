@@ -7,11 +7,14 @@ namespace Agenda.Application.Configuration;
 
 /// <param name="Role">"Owner" o "Staff" (D-25).</param>
 /// <param name="IsYou">Si es el usuario que hace la consulta: el panel no le ofrece desactivarse ni cambiarse el rol.</param>
-public sealed record AdminUserDto(Guid Id, string Name, string Email, string Role, bool IsActive, bool IsYou);
+/// <param name="Version">La versión de la fila (D-27): el panel la devuelve al editar.</param>
+public sealed record AdminUserDto(
+    Guid Id, string Name, string Email, string Role, bool IsActive, bool IsYou, string Version);
 
 public sealed record CreateUserCommand(string Name, string Email, string Role, string Password);
 
-public sealed record UpdateUserCommand(string Name, string Email, string Role);
+/// <param name="Version">La versión que se leyó (D-27).</param>
+public sealed record UpdateUserCommand(string Name, string Email, string Role, string? Version);
 
 public sealed record SetPasswordCommand(string Password);
 
@@ -20,7 +23,8 @@ public sealed record SetPasswordCommand(string Password);
 /// o la contraseña, y los desactiva. Nada se borra (regla 6). Nadie puede desactivarse ni cambiarse el rol a sí mismo:
 /// como solo un dueño activo llega aquí, eso basta para que el negocio nunca se quede sin dueño.
 /// </summary>
-public sealed class StaffUserAdministration(IStaffUserRepository users, IPasswordHasher hasher)
+public sealed class StaffUserAdministration(
+    IStaffUserRepository users, IPasswordHasher hasher, IEntityVersions versions)
 {
     public async Task<IReadOnlyList<AdminUserDto>> GetAllAsync(Guid actingUserId, CancellationToken cancellationToken) =>
         (await users.GetAllAsync(cancellationToken)).Select(u => ToDto(u, actingUserId)).ToList();
@@ -42,6 +46,7 @@ public sealed class StaffUserAdministration(IStaffUserRepository users, IPasswor
         Guid id, UpdateUserCommand command, Guid actingUserId, CancellationToken cancellationToken)
     {
         var user = await FindAsync(id, cancellationToken);
+        versions.Expect(user, command.Version);
         var role = ParseRole(command.Role);
         if (id == actingUserId && role != user.Role)
             throw new DomainException("No puedes cambiar tu propio rol. Pídeselo a otro dueño.");
@@ -93,6 +98,6 @@ public sealed class StaffUserAdministration(IStaffUserRepository users, IPasswor
     private async Task<StaffUser> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await users.GetAsync(id, cancellationToken) ?? throw new NotFoundException("El usuario no existe.");
 
-    private static AdminUserDto ToDto(StaffUser u, Guid actingUserId) =>
-        new(u.Id, u.Name, u.Email, u.Role.ToString(), u.IsActive, u.Id == actingUserId);
+    private AdminUserDto ToDto(StaffUser u, Guid actingUserId) =>
+        new(u.Id, u.Name, u.Email, u.Role.ToString(), u.IsActive, u.Id == actingUserId, versions.Of(u));
 }

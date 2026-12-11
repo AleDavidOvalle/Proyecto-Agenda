@@ -55,7 +55,8 @@ export class UsersPage {
     if (command) {
       await this.run(
         user.id,
-        () => this.http.put(`/api/panel/users/${user.id}`, command),
+        // Con la versión que se leyó: si alguien guardó antes, la API responde 409 (D-27).
+        () => this.http.put(`/api/panel/users/${user.id}`, { ...command, version: user.version }),
         'Cambios guardados.',
       );
     }

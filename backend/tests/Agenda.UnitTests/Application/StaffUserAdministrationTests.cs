@@ -10,12 +10,13 @@ namespace Agenda.UnitTests.Application;
 public class StaffUserAdministrationTests
 {
     private readonly FakeStaffUsers _users = new();
+    private readonly FakeVersions _versions = new();
     private readonly StaffUserAdministration _administration;
     private readonly StaffUser _owner;
 
     public StaffUserAdministrationTests()
     {
-        _administration = new StaffUserAdministration(_users, new FakeHasher());
+        _administration = new StaffUserAdministration(_users, new FakeHasher(), _versions);
         _owner = Add("admin@barberia.com", "Administrador", StaffRole.Owner);
     }
 
@@ -74,16 +75,17 @@ public class StaffUserAdministrationTests
         var staff = Add("recepcion@barberia.com", "Recepción", StaffRole.Staff);
 
         var updated = await _administration.UpdateAsync(
-            staff.Id, new UpdateUserCommand("Sofía", "sofia@barberia.com", "Owner"), _owner.Id, default);
+            staff.Id, new UpdateUserCommand("Sofía", "sofia@barberia.com", "Owner", "v1"), _owner.Id, default);
 
         Assert.Equal(("Sofía", "sofia@barberia.com", "Owner"), (updated.Name, updated.Email, updated.Role));
+        Assert.Equal(["v1"], _versions.Expected); // Se guarda a partir de la versión que leyó el panel (D-27).
     }
 
     [Fact]
     public async Task Update_KeepingItsOwnEmail_IsNotAConflict()
     {
         var updated = await _administration.UpdateAsync(
-            _owner.Id, new UpdateUserCommand("Dueño", "admin@barberia.com", "Owner"), _owner.Id, default);
+            _owner.Id, new UpdateUserCommand("Dueño", "admin@barberia.com", "Owner", "v1"), _owner.Id, default);
 
         Assert.Equal("Dueño", updated.Name);
     }
@@ -94,14 +96,14 @@ public class StaffUserAdministrationTests
         var staff = Add("recepcion@barberia.com", "Recepción", StaffRole.Staff);
 
         await Assert.ThrowsAsync<EmailInUseException>(() => _administration.UpdateAsync(
-            staff.Id, new UpdateUserCommand("Recepción", "admin@barberia.com", "Staff"), _owner.Id, default));
+            staff.Id, new UpdateUserCommand("Recepción", "admin@barberia.com", "Staff", "v1"), _owner.Id, default));
     }
 
     [Fact]
     public async Task NobodyCanChangeTheirOwnRole()
     {
         var error = await Assert.ThrowsAsync<DomainException>(() => _administration.UpdateAsync(
-            _owner.Id, new UpdateUserCommand("Administrador", "admin@barberia.com", "Staff"), _owner.Id, default));
+            _owner.Id, new UpdateUserCommand("Administrador", "admin@barberia.com", "Staff", "v1"), _owner.Id, default));
 
         Assert.Equal("No puedes cambiar tu propio rol. Pídeselo a otro dueño.", error.Message);
         Assert.Equal(StaffRole.Owner, _owner.Role);
