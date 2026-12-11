@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 344 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 352 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -65,6 +65,10 @@ base real.
   la vez, o el cliente cancela justo cuando se encola su recordatorio, el segundo cambio no se guarde (D-23). Las
   pruebas provocan esa carrera a propósito, con una bandeja de salida que guarda otro cambio en el instante justo
   ([`ConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConcurrencyApiTests.cs)).
+- **Dos personas editando la configuración tampoco se pisan.** Servicios, empleados y usuarios tienen la misma
+  `rowversion`: el panel recibe la versión al leer y la devuelve al editar, y si alguien guardó en el medio, la API
+  responde 409 en vez de borrar su cambio (D-27,
+  [`ConfigurationConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConfigurationConcurrencyApiTests.cs)).
 - **Cada cambio de estado queda en el historial de la cita.** El único método de la entidad que cambia el estado
   también agrega la fila al historial, así que ningún cambio se puede saltar el registro
   ([`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs), D-24). Quién lo hizo sale del token,
@@ -114,7 +118,7 @@ backend/
     Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
     Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (106 pruebas con Vitest)
+frontend/                   Angular: página de reservas y panel del negocio (107 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -169,8 +173,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 238 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 106 pruebas
+cd backend && dotnet test     # 245 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 107 pruebas
 ```
 
 ## API
@@ -192,7 +196,7 @@ cd frontend && npm test       # 106 pruebas
 | `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
 | `GET /api/panel/services` | 🔒 Todos los servicios, también los inactivos |
 | `POST /api/panel/services` | 🔒 Crea un servicio; 400 si el nombre, la duración o el precio no son válidos |
-| `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian |
+| `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian. Con la versión que se leyó: 409 si alguien guardó antes (D-27), igual al editar un empleado, su semana o un usuario |
 | `POST /api/panel/services/{id}/activate` · `/deactivate` | 🔒 Vuelve a ofrecerlo o deja de ofrecerlo en la página |
 | `GET /api/panel/employees` | 🔒 Todos los empleados, también los inactivos, con los servicios que presta cada uno |
 | `POST /api/panel/employees` · `PUT /api/panel/employees/{id}` | 🔒 Crea o edita un empleado: nombre y servicios |
@@ -225,8 +229,6 @@ El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesita
 
 - **Contraseñas:** cada usuario no puede cambiar su propia contraseña ni recuperarla por correo; se la cambia el dueño
   (D-26).
-- **Ediciones al mismo tiempo:** si dos personas editan lo mismo de la configuración a la vez, se guarda lo último
-  (D-21).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con

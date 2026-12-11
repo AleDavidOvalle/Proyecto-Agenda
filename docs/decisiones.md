@@ -240,7 +240,7 @@ ver con ella. No se puede dar un día libre en una fecha pasada; quitar un día 
 horas. Si se agrega un día libre con cambios de la semana sin guardar, la pantalla los conserva.
 
 No hay roles: cualquier usuario del panel puede configurar (los roles llegaron en D-25). Si dos personas editan lo
-mismo a la vez, se guarda lo último. Las dos cosas quedan como mejoras futuras.
+mismo a la vez, se guarda lo último (resuelto en D-27).
 
 ## D-22 · La agenda de la semana muestra a un empleado a la vez
 El panel tiene una vista de semana además de la del día, en la misma pestaña Agenda: un selector Día/Semana cambia de
@@ -378,3 +378,38 @@ la sesión de inmediato), le pone otra y lo vuelve a activar. Una conexión de S
 desactivar: solo recibe avisos de que cambió un día, sin datos, y el siguiente pedido de la agenda ya responde 401.
 
 Queda como mejora futura que cada persona cambie su propia contraseña o la recupere por correo.
+
+## D-27 · Al editar la configuración se manda la versión que se leyó: si alguien guardó antes, 409
+Desde D-21, si dos personas abrían el mismo servicio, empleado o usuario y las dos guardaban, quedaba lo último que
+llegó y el primer cambio se perdía sin que nadie se enterara. Con D-26 hay más de una persona con el rol de dueño, así
+que el caso deja de ser teórico.
+
+Se usa la misma columna `rowversion` de D-23, ahora en `Services`, `Employees` y `StaffUsers`. La diferencia con las
+citas es que aquí la lectura y el guardado están en **peticiones distintas**: el formulario se abre en una y se guarda
+minutos después en otra. Por eso la versión viaja al panel: cada DTO de administración la trae (en base64, un texto
+opaco para el cliente) y cada `PUT` la devuelve. Al guardar, la versión recibida se pone como valor original de la
+propiedad, así que EF la usa en el `WHERE` del `UPDATE` y es SQL Server el que compara, también contra quien guarde
+entre la lectura y el guardado de esa misma petición. Si no coincide, 409 con "Alguien más guardó cambios aquí mientras
+editabas…" y no se guarda nada.
+
+Application no sabe qué es una `rowversion`: pide la versión y la exige a través de `IEntityVersions`, que implementa
+Infrastructure (`EntityVersions`). Un `PUT` sin versión es un 400: el cliente tiene que mandar la que leyó; si no, la
+regla se podría saltar sin querer. Una versión mal formada se trata como un cambio de otro (409).
+
+Qué la cambia y qué la exige:
+- **Solo los `PUT` (editar) la exigen.** Activar, desactivar y agregar o quitar un día libre son órdenes completas en sí
+  mismas ("desactívalo"), no un formulario que reemplaza lo que había, así que no pisan nada que otro haya escrito.
+- **Todo cambio de la fila la cambia.** El horario, los descansos, los días libres y los servicios de un empleado son
+  columnas JSON de su fila (D-21), así que también cambian su versión. Es conservador: si alguien le cambia el nombre a
+  un empleado mientras otra persona edita su horario, el horario responde 409 aunque no se pisaran. Se prefirió eso a
+  versionar cada parte por separado, que daría más columnas para un caso que casi no pasa.
+- La página del horario agrega días libres sin perder la semana que se está editando (D-21). Después de agregarlo,
+  recarga el horario y toma la versión nueva, así que la semana se guarda sin chocar consigo misma.
+
+Después de un 409, el panel muestra el aviso y no recarga solo: en el horario, recargar tomaría la versión nueva y el
+siguiente guardado pisaría el cambio del otro, que es justo lo que se quiere evitar. La persona recarga, ve cómo quedó y
+repite su cambio.
+
+Se descartó usar el encabezado `If-Match` con un `ETag`, que es lo estándar en HTTP: la lista devuelve varias filas, cada
+una con su versión, y el `ETag` es uno por respuesta. Llevarla en el cuerpo es igual de seguro y más simple para el
+panel.

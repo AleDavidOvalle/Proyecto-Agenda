@@ -14,6 +14,10 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.Name).HasMaxLength(100).IsRequired();
 
+        // D-27: concurrencia optimista. El panel manda la versión que leyó al editar (nombre, servicios u horario, que están en la misma fila); si alguien guardó en el medio, la
+        // fila ya tiene otra y el UPDATE no actualiza nada.
+        builder.Property<byte[]>(EntityVersions.Property).IsRowVersion();
+
         // El horario es parte del empleado y nunca se consulta por separado: se guarda como JSON en su fila.
         builder.PrimitiveCollection(e => e.ServiceIds).HasField("_serviceIds");
         builder.PrimitiveCollection(e => e.DaysOff).HasField("_daysOff");

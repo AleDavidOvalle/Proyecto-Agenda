@@ -105,7 +105,12 @@ export class SchedulePage {
 
   protected async save(): Promise<void> {
     await this.run(
-      this.http.put(`/api/panel/employees/${this.id()}/schedule`, toCommand(this.week())),
+      // Con la versión del último horario que llegó (D-27). Agregar un día libre también la cambia, pero la página
+      // recarga el horario después, así que aquí ya está la nueva.
+      this.http.put(`/api/panel/employees/${this.id()}/schedule`, {
+        ...toCommand(this.week()),
+        version: this.schedule.value()?.version,
+      }),
       'Horario guardado.',
       () => this.changed.set(false), // Ya no hay cambios pendientes: la semana toma lo guardado al recargar.
     );
