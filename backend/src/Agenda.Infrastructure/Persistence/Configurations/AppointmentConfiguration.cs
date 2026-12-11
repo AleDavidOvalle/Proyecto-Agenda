@@ -15,6 +15,11 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
 
+        // D-23: concurrencia optimista. SQL Server cambia esta columna cada vez que se actualiza la fila, y EF la agrega
+        // al WHERE de cada UPDATE: si otro cambio se guardó primero, no se actualiza nada y el segundo falla. Es una
+        // propiedad oculta (shadow): el dominio no necesita saber que existe.
+        builder.Property<byte[]>("Version").IsRowVersion();
+
         // La consulta del recordatorio: solo las citas a las que todavía les falta.
         builder.HasIndex(a => a.ReminderDueUtc).HasFilter("[ReminderQueuedUtc] IS NULL AND [ReminderDueUtc] IS NOT NULL");
 

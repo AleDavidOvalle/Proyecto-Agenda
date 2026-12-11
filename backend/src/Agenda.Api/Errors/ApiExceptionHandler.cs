@@ -18,7 +18,8 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             DomainException => StatusCodes.Status400BadRequest,
             InvalidCredentialsException => StatusCodes.Status401Unauthorized,
             NotFoundException => StatusCodes.Status404NotFound,
-            SlotUnavailableException or AppointmentsInTheWayException => StatusCodes.Status409Conflict,
+            SlotUnavailableException or AppointmentsInTheWayException or ConcurrencyConflictException
+                => StatusCodes.Status409Conflict,
             _ => (int?)null,
         };
 

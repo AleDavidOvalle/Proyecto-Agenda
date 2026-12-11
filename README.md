@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 260 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 263 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -55,6 +55,10 @@ base real.
   ([`AppointmentPersistenceTests.cs`](backend/tests/Agenda.IntegrationTests/Persistence/AppointmentPersistenceTests.cs))
   y otra por HTTP ([`BookingApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/BookingApiTests.cs)): 1 recibe
   201 y 9 reciben 409.
+- **Dos cambios a la misma cita no se pisan.** Una columna `rowversion` hace que, si el cliente y el negocio cancelan a
+  la vez, o el cliente cancela justo cuando se encola su recordatorio, el segundo cambio no se guarde (D-23). Las
+  pruebas provocan esa carrera a propósito, con una bandeja de salida que guarda otro cambio en el instante justo
+  ([`ConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConcurrencyApiTests.cs)).
 - **Las reglas de negocio viven en el dominio.**
   [`AvailabilityCalculator.cs`](backend/src/Agenda.Domain/Scheduling/AvailabilityCalculator.cs) calcula los turnos
   libres y [`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs) decide qué cambios de estado se
@@ -155,7 +159,7 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 170 pruebas; las de integración necesitan Docker encendido
+cd backend && dotnet test     # 173 pruebas; las de integración necesitan Docker encendido
 cd frontend && npm test       # 51 pruebas
 ```
 
@@ -210,9 +214,8 @@ El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesita
 - **Auditoría:** no se guarda quién cambió el estado de cada cita (D-20).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
-- **Casos de borde conocidos:** si el cliente cancela en el mismo instante en que se encola su recordatorio, podría
-  llegarle el recordatorio de una cita cancelada; se evitaría con concurrencia optimista (`rowversion`, D-16). La
-  bandeja de salida supone una sola instancia de la API (D-14).
+- **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
+  varias, dos podrían enviar el mismo correo.
 
 ## Cómo se construyó
 

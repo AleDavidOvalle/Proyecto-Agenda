@@ -262,3 +262,35 @@ sigue siendo de esa semana. Un empleado inactivo que tenía citas esa semana sig
 
 El detalle de la cita (con los cambios de estado de D-20) y el indicador "En vivo" pasaron a ser componentes propios,
 para que las dos vistas usen los mismos.
+
+## D-23 · Concurrencia optimista en las citas: el segundo cambio no se guarda
+La D-16 dejó pendiente una carrera: el proceso del recordatorio lee una cita confirmada y, antes de guardarla, el
+cliente la cancela. Como cada uno actualiza columnas distintas (`ReminderQueuedUtc` y `Status`), los dos `UPDATE` se
+guardaban y al cliente le llegaba el recordatorio de una cita cancelada. Lo mismo pasaba si el cliente y el negocio
+cancelaban a la vez: la cita quedaba cancelada dos veces y al cliente le llegaban dos correos.
+
+`Appointments` tiene ahora una columna `rowversion` (`Version`), que SQL Server cambia cada vez que se actualiza la
+fila. EF la agrega al `WHERE` de cada `UPDATE`: si otro cambio se guardó primero, no se actualiza ninguna fila y el
+segundo falla. En EF es una propiedad oculta (*shadow property*), así que el dominio no se entera de que existe. El
+repositorio convierte el `DbUpdateConcurrencyException` de EF en `ConcurrencyConflictException`, que es de
+Application. La creación de citas no cambia: un `INSERT` no compara versiones, y la doble reserva la sigue impidiendo
+el índice único de los bloques (D-03).
+
+Quién pierde decide qué pasa:
+- **Una persona** (el cliente con su link o el negocio en el panel) recibe un 409 con "La cita acaba de cambiar.
+  Vuelve a cargar la página para ver cómo quedó." No se reintenta solo: el cambio que ganó puede hacer que el suyo ya
+  no tenga sentido (no se cancela una cita ya cancelada), y quien la mira decide con el estado nuevo.
+- **El recordatorio** no guarda nada de esa cita y termina la vuelta. Los cambios que no se guardaron siguen en ese
+  `DbContext`, así que seguir con el lote los volvería a intentar. La siguiente vuelta (5 minutos después, con un
+  scope nuevo) vuelve a leer la cita; si quedó cancelada, ya no le toca recordatorio.
+
+Se descartó bloquear la fila al leerla (`UPDLOCK`): obliga a abrir una transacción en cada lectura y alarga los
+bloqueos por algo que casi nunca pasa. La concurrencia optimista no cuesta nada cuando no hay choque.
+
+Las pruebas provocan la carrera siempre, no por suerte: una bandeja de salida de prueba ejecuta la cancelación real del
+cliente, por otra conexión, en el instante en que el otro flujo ya leyó la cita y encola su correo. Contra el código de
+antes, esas pruebas fallan.
+
+Sigue habiendo un caso que no es una carrera: si el cliente cancela después de que el recordatorio se encoló, pero
+antes de que la bandeja lo envíe (máximo unos 10 segundos), el recordatorio sale. Cuando se encoló, la cita sí estaba
+confirmada; es igual que cancelar justo después de recibirlo.
