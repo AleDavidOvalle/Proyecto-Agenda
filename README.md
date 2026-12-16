@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 370 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 395 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -28,7 +28,8 @@ base real.
   los desactiva. Un usuario desactivado pierde la sesión que tenía abierta en su siguiente clic, y un cambio de rol
   vale desde ese momento, sin esperar a que venza el token.
 - Cada persona cambia su propia contraseña, escribiendo la actual. Al cambiarla se cierran las sesiones que tenga
-  abiertas en otros equipos.
+  abiertas en otros equipos. Si la olvidó, la recupera con un link que le llega al correo, vence en 30 minutos y sirve
+  una sola vez.
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
   reservó, quién le cambió el estado y cuándo.
@@ -83,9 +84,10 @@ base real.
 - **Ningún correo se pierde.** La cita y su correo se guardan en la misma transacción, en una bandeja de salida
   (outbox), y un proceso en segundo plano los envía con reintentos
   ([`OutboxProcessor.cs`](backend/src/Agenda.Infrastructure/Email/OutboxProcessor.cs), D-14).
-- **El link para cancelar no se puede falsificar.** Lleva un código aleatorio de 32 bytes y en la base solo se guarda su
-  hash SHA-256, que se compara en tiempo constante
-  ([`CancellationCode.cs`](backend/src/Agenda.Domain/Appointments/CancellationCode.cs), D-15).
+- **Los links de los correos no se pueden falsificar.** El de cancelar una cita y el de recuperar la contraseña llevan un
+  código aleatorio de 32 bytes, y en la base solo se guarda su hash SHA-256
+  ([`LinkCode.cs`](backend/src/Agenda.Domain/Common/LinkCode.cs), D-15 y D-29). Al enviar el correo, el código también
+  se quita de la copia que queda en la bandeja de salida.
 - **Zonas horarias.** La base guarda UTC; los turnos se calculan y se muestran en la zona del negocio
   ([`BusinessCalendar.cs`](backend/src/Agenda.Application/Common/BusinessCalendar.cs)). El panel nunca pasa las horas a
   la zona del navegador ([`agenda-layout.ts`](frontend/src/app/panel/agenda-layout.ts)).
@@ -117,10 +119,10 @@ backend/
     Agenda.Infrastructure/  EF Core, SQL Server, correo, procesos en segundo plano
     Agenda.Api/             Controllers, JWT, SignalR; solo compone
   tests/
-    Agenda.UnitTests/          Reglas del dominio y casos de uso (127)
+    Agenda.UnitTests/          Reglas del dominio y casos de uso (142)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
-    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (126)
-frontend/                   Angular: página de reservas y panel del negocio (113 pruebas con Vitest)
+    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (131)
+frontend/                   Angular: página de reservas y panel del negocio (118 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -175,8 +177,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 257 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 113 pruebas
+cd backend && dotnet test     # 277 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 118 pruebas
 ```
 
 ## API
@@ -191,6 +193,8 @@ cd frontend && npm test       # 113 pruebas
 | `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
 | `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
+| `POST /api/auth/password-reset-request` | Envía el link para recuperar la contraseña; 204 exista o no el correo |
+| `POST /api/auth/password-reset` | Pone una contraseña nueva con el código del link; 404 si venció o ya se usó |
 | `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario y las citas con los datos de contacto |
 | `GET /api/panel/agenda/week?date=2026-12-10` | 🔒 La semana de ese día, de lunes a domingo: el horario de cada empleado por día y las citas |
 | `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
@@ -230,8 +234,7 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Contraseñas:** quien olvidó la suya no la puede recuperar por correo; se la cambia el dueño (D-26). Tampoco se
-  limitan los intentos fallidos (D-10).
+- **Intentos de login:** no se limitan los intentos fallidos (D-10).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
