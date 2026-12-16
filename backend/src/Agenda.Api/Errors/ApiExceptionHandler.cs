@@ -1,3 +1,4 @@
+using System.Globalization;
 using Agenda.Application.Common;
 using Agenda.Domain.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -20,6 +21,7 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
             NotFoundException => StatusCodes.Status404NotFound,
             SlotUnavailableException or AppointmentsInTheWayException or ConcurrencyConflictException
                 or EmailInUseException => StatusCodes.Status409Conflict,
+            TooManyAttemptsException => StatusCodes.Status429TooManyRequests,
             _ => (int?)null,
         };
 
@@ -29,6 +31,10 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails)
         var problem = new ProblemDetails { Status = status, Title = exception.Message };
         if (exception is AppointmentsInTheWayException inTheWay)
             problem.Extensions["appointments"] = inTheWay.Appointments; // Las citas que hay que cancelar primero.
+
+        if (exception is TooManyAttemptsException tooMany)
+            context.Response.Headers.RetryAfter =
+                Math.Ceiling(tooMany.RetryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
 
         context.Response.StatusCode = status.Value;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext

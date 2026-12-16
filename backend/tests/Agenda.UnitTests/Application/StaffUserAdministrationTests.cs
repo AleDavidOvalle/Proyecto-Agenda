@@ -170,7 +170,7 @@ public class StaffUserAdministrationTests
     [Fact]
     public async Task CurrentRole_IsReadFromTheUser_AndIsNullIfItWasDeactivated()
     {
-        var auth = new AuthService(_users, new FakeHasher(), null!);
+        var auth = new AuthService(_users, new FakeHasher(), null!, null!);
         var staff = Add("recepcion@barberia.com", "Recepción", StaffRole.Staff);
 
         Assert.Equal(StaffRole.Staff, await auth.GetCurrentRoleAsync(staff.Id, 0, default));

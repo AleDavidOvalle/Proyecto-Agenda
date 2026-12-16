@@ -13,8 +13,12 @@ public sealed record ChangePasswordCommand(string CurrentPassword, string NewPas
 /// abrir. Quien decide es la API, con el rol que va en el token.</param>
 public sealed record LoginResultDto(string AccessToken, DateTimeOffset ExpiresAt, string Name, string Role);
 
-public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens)
+public sealed class AuthService(
+    IStaffUserRepository users, IPasswordHasher hasher, IAccessTokenIssuer tokens, PasswordAttempts attempts)
 {
+    // El largo máximo de un correo (y de su columna): uno más largo no puede ser de nadie.
+    private const int MaximumEmailLength = 254;
+
     public async Task<LoginResultDto> LoginAsync(LoginCommand command, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(command.Password))
@@ -30,8 +34,14 @@ public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hash
             throw new InvalidCredentialsException(); // Un correo mal escrito tampoco revela nada distinto.
         }
 
+        if (email.Length > MaximumEmailLength)
+            throw new InvalidCredentialsException();
+
         var user = await users.GetByEmailAsync(email, cancellationToken);
-        if (user is null || !user.IsActive || !hasher.Verify(user.PasswordHash, command.Password))
+
+        // Primero la contraseña, aunque el usuario no exista o esté desactivado: así todas las respuestas tardan lo mismo.
+        var passwordMatches = VerifyPassword(user, email, command.Password);
+        if (user is not { IsActive: true } || !passwordMatches)
             throw new InvalidCredentialsException();
 
         return OpenSession(user);
@@ -49,7 +59,7 @@ public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hash
             ?? throw new NotFoundException("El usuario no existe.");
 
         // Es un 400 y no un 401: la sesión es válida, y un 401 haría que el panel la cerrara.
-        if (string.IsNullOrEmpty(command.CurrentPassword) || !hasher.Verify(user.PasswordHash, command.CurrentPassword))
+        if (string.IsNullOrEmpty(command.CurrentPassword) || !VerifyPassword(user, user.Email, command.CurrentPassword))
             throw new DomainException("La contraseña actual no es correcta.");
 
         StaffUser.EnsureValidPassword(command.NewPassword);
@@ -71,6 +81,23 @@ public sealed class AuthService(IStaffUserRepository users, IPasswordHasher hash
     {
         var user = await users.GetAsync(userId, cancellationToken);
         return user is { IsActive: true } && user.SessionVersion == sessionVersion ? user.Role : null;
+    }
+
+    /// <summary>
+    /// Revisa la contraseña con el límite de intentos (D-30). Se cuentan por usuario y no por el correo escrito, porque
+    /// SQL Server toma por iguales correos que no lo son letra por letra. La clave incluye la versión de la sesión: si la
+    /// contraseña cambia (por ejemplo, con el link de D-29), la cuenta vuelve a cero. Los correos sin usuario también se
+    /// cuentan; si no, el límite revelaría cuáles tienen cuenta.
+    /// </summary>
+    private bool VerifyPassword(StaffUser? user, string email, string password)
+    {
+        var key = user is null ? email : $"{user.Id}:{user.SessionVersion}";
+        attempts.Start(key);
+        if (!hasher.Verify(user?.PasswordHash, password))
+            return false;
+
+        attempts.Clear(key);
+        return true;
     }
 
     private LoginResultDto OpenSession(StaffUser user)

@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogQueries>();
         services.AddScoped<AvailabilityQueries>();
         services.AddScoped<BookingService>();
+        services.AddSingleton<PasswordAttempts>();
         services.AddScoped<AuthService>();
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<PanelQueries>();

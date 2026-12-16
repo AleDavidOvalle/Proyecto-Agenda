@@ -49,7 +49,24 @@ internal sealed class FakeHasher : IPasswordHasher
 {
     public static string HashOf(string password) => $"hash:{password}";
 
+    /// <summary>Cuántas contraseñas se revisaron, también las de correos sin usuario.</summary>
+    public int Verifications { get; private set; }
+
     public string Hash(string password) => HashOf(password);
 
-    public bool Verify(string passwordHash, string password) => passwordHash == HashOf(password);
+    public bool Verify(string? passwordHash, string password)
+    {
+        Verifications++;
+        return passwordHash == HashOf(password);
+    }
+}
+
+/// <summary>Un reloj que se mueve a mano.</summary>
+internal sealed class FakeClock : TimeProvider
+{
+    private DateTimeOffset _now = new(2026, 12, 16, 15, 0, 0, TimeSpan.Zero);
+
+    public void Advance(TimeSpan time) => _now += time;
+
+    public override DateTimeOffset GetUtcNow() => _now;
 }
