@@ -16,7 +16,20 @@ public class AuthServiceTests
     private readonly FakeStaffUsers _users = new();
     private readonly AuthService _auth;
 
-    public AuthServiceTests() => _auth = new AuthService(_users, new FakeHasher(), new FakeTokens());
+    private readonly FakeHasher _hasher = new();
+    private readonly FakeClock _clock = new();
+
+    public AuthServiceTests() =>
+        _auth = new AuthService(_users, _hasher, new FakeTokens(), new PasswordAttempts(_clock));
+
+    private Task<LoginResultDto> LoginAsync(string password, string email = "ana@barberia.com") =>
+        _auth.LoginAsync(new LoginCommand(email, password), default);
+
+    private async Task FailAsync(int times, string email = "ana@barberia.com")
+    {
+        for (var i = 0; i < times; i++)
+            await Assert.ThrowsAsync<InvalidCredentialsException>(() => LoginAsync("equivocada", email));
+    }
 
     private StaffUser AddUser(string email = "ana@barberia.com", StaffRole role = StaffRole.Owner)
     {
@@ -79,6 +92,93 @@ public class AuthServiceTests
 
         await Assert.ThrowsAsync<InvalidCredentialsException>(
             () => _auth.LoginAsync(new LoginCommand("ana@barberia.com", Password), default));
+    }
+
+    [Theory]
+    [InlineData("ana@barberia.com")]
+    [InlineData("nadie@barberia.com")] // Si solo se limitaran los que existen, el 429 revelaría cuáles son.
+    public async Task Login_AfterFiveFailures_IsBlocked_WithOrWithoutAnAccount(string email)
+    {
+        AddUser();
+        await FailAsync(5, email);
+
+        // Ni siquiera la correcta: si no, se podría seguir probando y reconocerla.
+        var error = await Assert.ThrowsAsync<TooManyAttemptsException>(() => LoginAsync(Password, email));
+
+        Assert.Equal("Demasiados intentos fallidos. Vuelve a intentarlo en 15 minutos.", error.Message);
+        Assert.Equal(5, _hasher.Verifications);
+    }
+
+    [Fact]
+    public async Task Login_WorksAgain_FifteenMinutesAfterTheFirstFailure()
+    {
+        AddUser();
+        await FailAsync(1);
+        _clock.Advance(TimeSpan.FromMinutes(14.5));
+        await FailAsync(4);
+
+        var error = await Assert.ThrowsAsync<TooManyAttemptsException>(() => LoginAsync(Password));
+        Assert.Equal("Demasiados intentos fallidos. Vuelve a intentarlo en 1 minuto.", error.Message);
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await LoginAsync(Password);
+    }
+
+    [Fact]
+    public async Task Login_ACorrectPassword_ForgivesThePreviousFailures()
+    {
+        AddUser();
+
+        await FailAsync(4);
+        await LoginAsync(Password);
+        await FailAsync(4);
+        await LoginAsync(Password);
+    }
+
+    [Fact]
+    public async Task Login_FailuresOfOneUser_DoNotBlockAnother()
+    {
+        AddUser();
+        AddUser("marta@barberia.com");
+        await FailAsync(5);
+
+        await LoginAsync(Password, "marta@barberia.com");
+    }
+
+    [Fact]
+    public async Task Login_ANewPassword_UnblocksTheUser()
+    {
+        // Quien quedó bloqueado puede entrar ya con el link de recuperación (D-29), o si el dueño le pone otra.
+        var user = AddUser();
+        await FailAsync(5);
+
+        user.ChangePasswordHash(FakeHasher.HashOf("nueva-clave-1"));
+
+        await LoginAsync("nueva-clave-1");
+    }
+
+    [Theory]
+    [InlineData("nadie@barberia.com")]
+    [InlineData("inactiva@barberia.com")]
+    public async Task Login_WithoutAnActiveUser_StillChecksAPassword_SoItTakesTheSameTime(string email)
+    {
+        AddUser("inactiva@barberia.com").Deactivate();
+
+        await FailAsync(1, email);
+
+        Assert.Equal(1, _hasher.Verifications);
+    }
+
+    [Fact]
+    public async Task ChangePassword_HasTheSameLimitForTheCurrentOne()
+    {
+        var user = AddUser();
+        for (var i = 0; i < 5; i++)
+            await Assert.ThrowsAsync<DomainException>(() => _auth.ChangePasswordAsync(
+                user.Id, new ChangePasswordCommand("equivocada", "nueva-clave-1"), default));
+
+        await Assert.ThrowsAsync<TooManyAttemptsException>(() => _auth.ChangePasswordAsync(
+            user.Id, new ChangePasswordCommand(Password, "nueva-clave-1"), default));
     }
 
     [Fact]

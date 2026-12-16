@@ -7,10 +7,14 @@ namespace Agenda.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(AuthService auth, PasswordRecoveryService recovery) : ControllerBase
 {
-    /// <summary>Inicia sesión en el panel. Devuelve el token que va en el encabezado Authorization: Bearer.</summary>
+    /// <summary>
+    /// Inicia sesión en el panel. Devuelve el token que va en el encabezado Authorization: Bearer. Después de 5
+    /// contraseñas equivocadas en 15 minutos responde 429, con la espera en Retry-After (D-30).
+    /// </summary>
     [HttpPost("login")]
     [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public Task<LoginResultDto> Login(LoginCommand command, CancellationToken cancellationToken) =>
         auth.LoginAsync(command, cancellationToken);
 

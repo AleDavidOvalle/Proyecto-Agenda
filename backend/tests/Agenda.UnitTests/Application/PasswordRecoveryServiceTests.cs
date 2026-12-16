@@ -171,13 +171,4 @@ public class PasswordRecoveryServiceTests
 
         public void Enqueue(EmailMessage message) => Messages.Add(message);
     }
-
-    private sealed class FakeClock : TimeProvider
-    {
-        private DateTimeOffset _now = new(2026, 12, 16, 15, 0, 0, TimeSpan.Zero);
-
-        public void Advance(TimeSpan time) => _now += time;
-
-        public override DateTimeOffset GetUtcNow() => _now;
-    }
 }

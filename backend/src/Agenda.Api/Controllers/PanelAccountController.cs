@@ -19,6 +19,7 @@ public sealed class PanelAccountController(AuthService auth) : ControllerBase
     [HttpPut("password")]
     [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public Task<LoginResultDto> ChangePassword(ChangePasswordCommand command, CancellationToken cancellationToken) =>
         auth.ChangePasswordAsync(User.StaffUserId(), command, cancellationToken);
 }
