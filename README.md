@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 395 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 407 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -88,6 +88,9 @@ base real.
   código aleatorio de 32 bytes, y en la base solo se guarda su hash SHA-256
   ([`LinkCode.cs`](backend/src/Agenda.Domain/Common/LinkCode.cs), D-15 y D-29). Al enviar el correo, el código también
   se quita de la copia que queda en la bandeja de salida.
+- **El login no revela quién tiene cuenta ni deja probar contraseñas sin límite.** Después de 5 equivocadas en 15 minutos
+  responde 429, exista o no el usuario, y con un correo sin cuenta tarda lo mismo. Una prueba manda 20 intentos a la vez
+  y solo se revisan 5 ([`PasswordAttempts.cs`](backend/src/Agenda.Application/Auth/PasswordAttempts.cs), D-30).
 - **Zonas horarias.** La base guarda UTC; los turnos se calculan y se muestran en la zona del negocio
   ([`BusinessCalendar.cs`](backend/src/Agenda.Application/Common/BusinessCalendar.cs)). El panel nunca pasa las horas a
   la zona del navegador ([`agenda-layout.ts`](frontend/src/app/panel/agenda-layout.ts)).
@@ -119,9 +122,9 @@ backend/
     Agenda.Infrastructure/  EF Core, SQL Server, correo, procesos en segundo plano
     Agenda.Api/             Controllers, JWT, SignalR; solo compone
   tests/
-    Agenda.UnitTests/          Reglas del dominio y casos de uso (142)
+    Agenda.UnitTests/          Reglas del dominio y casos de uso (151)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
-    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (131)
+    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (134)
 frontend/                   Angular: página de reservas y panel del negocio (118 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
@@ -177,7 +180,7 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 277 pruebas; las de integración necesitan Docker encendido
+cd backend && dotnet test     # 289 pruebas; las de integración necesitan Docker encendido
 cd frontend && npm test       # 118 pruebas
 ```
 
@@ -192,7 +195,7 @@ cd frontend && npm test       # 118 pruebas
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
 | `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
-| `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
+| `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden, 429 después de 5 intentos fallidos |
 | `POST /api/auth/password-reset-request` | Envía el link para recuperar la contraseña; 204 exista o no el correo |
 | `POST /api/auth/password-reset` | Pone una contraseña nueva con el código del link; 404 si venció o ya se usó |
 | `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario y las citas con los datos de contacto |
@@ -234,11 +237,11 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Intentos de login:** no se limitan los intentos fallidos (D-10).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
-  varias, dos podrían enviar el mismo correo.
+  varias, dos podrían enviar el mismo correo. El límite de intentos del login también vive en la memoria de esa
+  instancia (D-30).
 
 ## Cómo se construyó
 

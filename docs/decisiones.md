@@ -55,7 +55,7 @@ El login devuelve un JWT firmado con HMAC-SHA256 que dura 8 horas, una jornada d
 vencer, se vuelve a iniciar sesión. Si el correo no existe, la contraseña está mal o el usuario está desactivado, la
 respuesta es la misma (401, "Correo o contraseña incorrectos."), para que el login no sirva para averiguar qué correos
 tienen cuenta. No hay registro público: en desarrollo el usuario se crea con los datos de ejemplo. Mejoras futuras:
-refresh token, roles (dueño y empleado) y limitar los intentos de login.
+refresh token, roles (dueño y empleado, resuelto en D-25) y limitar los intentos de login (resuelto en D-30).
 
 ## D-11 · Angular Material y la API en el mismo origen, sin CORS
 El frontend usa Angular Material: trae ya hechos el selector de fecha, el stepper y los formularios accesibles, y es
@@ -440,7 +440,7 @@ una petición que iba en camino con el token anterior puede recibir un 401 justo
 cierra la sesión si el token rechazado es el que sigue en uso.
 
 Sigue pendiente recuperar la contraseña por correo (resuelto en D-29) y limitar los intentos fallidos, tanto en el login
-(D-10) como aquí.
+(D-10) como aquí (resuelto en D-30).
 
 ## D-29 · La contraseña se recupera con un link de un solo uso, que vence en 30 minutos
 En el login hay un "¿Olvidaste tu contraseña?". La persona escribe su correo, le llega un link
@@ -468,3 +468,28 @@ de cada correo (D-14) quedaba guardado con su link completo. Ahora, al marcar un
 código por "(oculto)": queda el historial de qué se envió, sin nada que se pueda usar. Vale también para los links de
 cancelar. Mientras el correo está pendiente, el código sigue ahí, porque hace falta para enviarlo: son unos segundos, o
 unos minutos si el servidor de correo falla. Los correos enviados antes de este cambio no se tocaron.
+
+## D-30 · Cinco contraseñas equivocadas y hay que esperar; el login tarda lo mismo exista o no el usuario
+Hasta ahora se podían probar contraseñas sin límite. Ahora cada usuario tiene 5 intentos cada 15 minutos. Después, el
+login responde 429 con la espera en `Retry-After`, y no revisa ninguna contraseña, ni la correcta: si la aceptara, se
+podría seguir probando. Entrar bien pone la cuenta en cero. El cambio de la contraseña propia (D-28) comparte el límite,
+porque también pide la actual.
+
+- **Se cuenta antes de revisar, no después.** Si se contara al fallar, 20 intentos enviados a la vez pasarían todos antes
+  de que fallara el primero. Una prueba manda 20 y comprueba que solo se revisan 5.
+- **Se cuenta por usuario, no por el correo escrito.** SQL Server toma por iguales correos que no lo son letra por letra
+  (por ejemplo, con una "ｂ" de ancho completo), así que cada variante habría dado 5 intentos más.
+- **Un correo sin cuenta también se bloquea.** Si no, el 429 revelaría qué correos la tienen (D-10).
+
+**El tiempo también contaba quién tiene cuenta.** Si el correo no existía, el login respondía sin calcular ningún hash,
+mucho más rápido. Ahora siempre se revisa una contraseña: sin usuario, contra un hash de relleno con el mismo costo.
+Medido en la API con 64 intentos de cada tipo, la mediana es de unos 85 ms en los dos casos.
+
+Limitar por usuario tiene un costo: alguien que sepa un correo puede bloquearle el login a esa persona fallando a
+propósito. Se acepta porque la espera es corta, las sesiones abiertas siguen funcionando y quien quedó bloqueado puede
+entrar enseguida con el link de D-29: al cambiar la contraseña, la cuenta vuelve a cero. Se descartó limitar por
+dirección IP: en el negocio todos salen por la misma, y detrás de nginx habría que confiar en un encabezado para
+conocerla. Protegería de probar una misma contraseña con muchos usuarios, pero aquí son unos pocos.
+
+La cuenta vive en memoria: se pierde al reiniciar la API y supone una sola instancia, como la bandeja de salida (D-14).
+Se descartó guardarla en `StaffUsers`, porque cada intento de un desconocido cambiaría la versión de la fila (D-27).
