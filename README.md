@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 352 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 370 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -27,6 +27,8 @@ base real.
 - El dueño administra los usuarios del panel: los crea con una contraseña inicial, les cambia el rol o la contraseña y
   los desactiva. Un usuario desactivado pierde la sesión que tenía abierta en su siguiente clic, y un cambio de rol
   vale desde ese momento, sin esperar a que venza el token.
+- Cada persona cambia su propia contraseña, escribiendo la actual. Al cambiarla se cierran las sesiones que tenga
+  abiertas en otros equipos.
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
   reservó, quién le cambió el estado y cuándo.
@@ -115,10 +117,10 @@ backend/
     Agenda.Infrastructure/  EF Core, SQL Server, correo, procesos en segundo plano
     Agenda.Api/             Controllers, JWT, SignalR; solo compone
   tests/
-    Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
+    Agenda.UnitTests/          Reglas del dominio y casos de uso (127)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
-    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (107 pruebas con Vitest)
+    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (126)
+frontend/                   Angular: página de reservas y panel del negocio (113 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -173,8 +175,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 245 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 107 pruebas
+cd backend && dotnet test     # 257 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 113 pruebas
 ```
 
 ## API
@@ -206,8 +208,9 @@ cd frontend && npm test       # 107 pruebas
 | `POST` · `DELETE /api/panel/employees/{id}/days-off/{fecha}` | 🔒 Agrega o quita un día libre; agregarlo responde 409 si ese día tiene citas |
 | `GET /api/panel/users` | 🔒 Todos los usuarios del panel, también los inactivos |
 | `POST /api/panel/users` · `PUT /api/panel/users/{id}` | 🔒 Crea (con contraseña inicial) o edita nombre, correo y rol; 409 si el correo ya es de otro |
-| `PUT /api/panel/users/{id}/password` | 🔒 Le pone una contraseña nueva |
+| `PUT /api/panel/users/{id}/password` | 🔒 Le pone una contraseña nueva a otro usuario y cierra sus sesiones; 400 si es el propio |
 | `POST /api/panel/users/{id}/activate` · `/deactivate` | 🔒 Nadie puede desactivarse a sí mismo (400) |
+| `PUT /api/panel/account/password` | 🔒 Cada persona cambia la suya, con cualquier rol: 400 si la actual no es correcta. Cierra sus otras sesiones y devuelve un token nuevo |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -227,8 +230,8 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Contraseñas:** cada usuario no puede cambiar su propia contraseña ni recuperarla por correo; se la cambia el dueño
-  (D-26).
+- **Contraseñas:** quien olvidó la suya no la puede recuperar por correo; se la cambia el dueño (D-26). Tampoco se
+  limitan los intentos fallidos (D-10).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con

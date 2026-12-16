@@ -374,10 +374,10 @@ login, y si se equivoca, la API responde 403.
 
 Cambiar la contraseña no cierra las sesiones que ya estaban abiertas con la anterior: el token sigue siendo válido
 hasta que venza o hasta que el usuario se desactive. Si la contraseña se filtró, el dueño desactiva al usuario (cierra
-la sesión de inmediato), le pone otra y lo vuelve a activar. Una conexión de SignalR ya abierta tampoco se corta al
+la sesión de inmediato), le pone otra y lo vuelve a activar (cambió en D-28: ahora sí las cierra). Una conexión de SignalR ya abierta tampoco se corta al
 desactivar: solo recibe avisos de que cambió un día, sin datos, y el siguiente pedido de la agenda ya responde 401.
 
-Queda como mejora futura que cada persona cambie su propia contraseña o la recupere por correo.
+Queda como mejora futura que cada persona cambie su propia contraseña (resuelto en D-28) o la recupere por correo.
 
 ## D-27 · Al editar la configuración se manda la versión que se leyó: si alguien guardó antes, 409
 Desde D-21, si dos personas abrían el mismo servicio, empleado o usuario y las dos guardaban, quedaba lo último que
@@ -413,3 +413,30 @@ repite su cambio.
 Se descartó usar el encabezado `If-Match` con un `ETag`, que es lo estándar en HTTP: la lista devuelve varias filas, cada
 una con su versión, y el `ETag` es uno por respuesta. Llevarla en el cuerpo es igual de seguro y más simple para el
 panel.
+
+## D-28 · Cada persona cambia su contraseña, y cambiarla cierra las sesiones abiertas con la anterior
+Con D-26 solo el dueño cambiaba contraseñas, así que siempre había otra persona que conocía la de cada usuario. Ahora
+cualquiera, dueño o personal, cambia la suya desde la barra del panel (`PUT /api/panel/account/password`).
+
+**Se pide la contraseña actual.** El computador de la recepción lo usa más de una persona (D-12): sin eso, una sesión
+que quedó abierta bastaría para quedarse con la cuenta. Por la misma razón, el dueño ya no puede ponerse una contraseña a
+sí mismo desde la pestaña Usuarios (400): sería la forma de saltarse la actual. Si la actual no es correcta, la
+respuesta es 400 y no 401, porque la sesión sí es válida y el panel la cierra cuando recibe un 401.
+
+**Cambiarla cierra las demás sesiones**, también cuando la cambia el dueño. Esto reemplaza lo que decía D-26, donde
+seguían abiertas hasta 8 horas: si alguien cambia su contraseña porque se la robaron, quien la robó no puede seguir
+adentro. `StaffUser` tiene un número, `SessionVersion`, que sube con cada cambio de contraseña; el token lleva el que
+había al iniciar sesión, y si ya no coincide la API responde 401. No cuesta ninguna consulta extra, porque la API ya
+buscaba al usuario en cada petición (D-26). La sesión que hace el cambio recibe un token nuevo en la misma respuesta y
+sigue abierta.
+
+Se descartó guardar la fecha del cambio y compararla con la de emisión del token: el token la lleva en segundos, y una
+sesión abierta en el mismo segundo del cambio quedaría mal clasificada. También una tabla de sesiones, que permitiría
+cerrar una sola pero es otra tabla que consultar y limpiar. Usar la `rowversion` de la fila (D-27) cerraría las sesiones
+con cualquier cambio, hasta el de un nombre.
+
+Los tokens emitidos antes de este cambio no llevan el número: al actualizar, todos inician sesión otra vez. En el panel,
+una petición que iba en camino con el token anterior puede recibir un 401 justo después del cambio; el interceptor solo
+cierra la sesión si el token rechazado es el que sigue en uso.
+
+Sigue pendiente recuperar la contraseña por correo y limitar los intentos fallidos, tanto en el login (D-10) como aquí.
