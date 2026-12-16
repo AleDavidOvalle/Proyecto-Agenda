@@ -10,7 +10,7 @@ Está hecho con .NET 10 y Angular 22, con Clean Architecture y 407 pruebas autom
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
-![Panel del negocio: la agenda del día con una columna por empleado y el detalle de una cita](docs/img/panel.png)
+![Panel del negocio: la agenda del día con una columna por empleado, los estados de las citas y el detalle de una con su historial](docs/img/panel.png)
 
 ## Qué hace
 
@@ -45,6 +45,10 @@ base real.
   para cancelarlas primero.
 - Configura el horario de cada empleado: las horas de cada día de la semana, sus descansos y sus días libres. Si un
   cambio deja por fuera citas ya reservadas, no se guarda y el panel las lista para cancelarlas primero.
+
+| La semana de un empleado | El horario de un empleado |
+| --- | --- |
+| ![Agenda de la semana de un empleado, de lunes a domingo, con sus citas y las horas que no trabaja](docs/img/semana.png) | ![Horario semanal de un empleado: horas de cada día y descansos](docs/img/horario.png) |
 
 | Reserva | Confirmación |
 | --- | --- |
