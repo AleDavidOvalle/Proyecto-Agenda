@@ -37,8 +37,13 @@
   text-align: left;
 }
 
-.form button {
+.form button[type='submit'] {
   height: 48px;
+  margin-top: 8px;
+}
+
+.back {
+  margin-top: 12px;
 }
 
 .message {

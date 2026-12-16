@@ -11,6 +11,10 @@
         <p class="message" role="status">
           <mat-icon>schedule</mat-icon> Tu sesión se cerró. Vuelve a iniciar sesión.
         </p>
+      } @else if (passwordChanged) {
+        <p class="message" role="status">
+          <mat-icon>check_circle</mat-icon> Tu contraseña cambió. Inicia sesión con la nueva.
+        </p>
       }
 
       <form [formGroup]="form" (ngSubmit)="login()" class="form">
@@ -34,5 +38,6 @@
         </button>
       </form>
     </mat-card-content>
+    <a mat-button routerLink="/panel/recuperar" class="back">¿Olvidaste tu contraseña?</a>
   </mat-card>
 </main>
