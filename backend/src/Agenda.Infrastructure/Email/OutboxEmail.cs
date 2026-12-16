@@ -1,3 +1,5 @@
+using Agenda.Application.Common;
+
 namespace Agenda.Infrastructure.Email;
 
 /// <summary>
@@ -12,7 +14,8 @@ public sealed class OutboxEmail
 
     public string Subject { get; private init; } = string.Empty;
 
-    public string Body { get; private init; } = string.Empty;
+    /// <summary>El texto completo mientras está pendiente; después de enviado, sin los códigos de los links.</summary>
+    public string Body { get; private set; } = string.Empty;
 
     public DateTime CreatedUtc { get; private init; }
 
@@ -40,6 +43,7 @@ public sealed class OutboxEmail
     {
         Attempts++;
         SentUtc = nowUtc;
+        Body = PublicLinks.HideCodes(Body);
         LastError = null;
     }
 

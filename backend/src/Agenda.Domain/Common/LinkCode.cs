@@ -2,13 +2,14 @@ using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Agenda.Domain.Appointments;
+namespace Agenda.Domain.Common;
 
 /// <summary>
-/// El código del link para cancelar (D-15). Es aleatorio y solo va en el correo del cliente; en la base se guarda su
-/// hash, así que quien lea la base no puede armar links válidos.
+/// El código secreto de un link que se envía por correo: para cancelar una cita (D-15) o recuperar la contraseña
+/// (D-29). Es aleatorio y solo va en el correo; en la base se guarda su hash, así que quien lea la base no puede armar
+/// links válidos.
 /// </summary>
-public static class CancellationCode
+public static class LinkCode
 {
     // 32 bytes = 256 bits: imposible de adivinar probando. Por eso basta SHA-256, sin un hash lento como PBKDF2.
     private const int RandomBytes = 32;
