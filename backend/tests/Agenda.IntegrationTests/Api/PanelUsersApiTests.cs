@@ -113,15 +113,17 @@ public class PanelUsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task ANewPassword_ReplacesTheOldOne()
+    public async Task ANewPassword_ReplacesTheOldOne_AndEndsTheSessionsOpenedWithIt()
     {
-        var (staff, _) = await factory.CreatePanelUserAndLoginAsync("Recepción", StaffRole.Staff);
+        var (staff, staffToken) = await factory.CreatePanelUserAndLoginAsync("Recepción", StaffRole.Staff);
         var owner = await factory.LoginAsNewPanelUserAsync();
 
         var response = await SendAsync(HttpMethod.Put, $"/api/panel/users/{staff.Id}/password", owner,
             new SetPasswordCommand("otra-clave-9"));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await SendAsync(HttpMethod.Get, "/api/panel/agenda?date=2027-01-04", staffToken)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(staff.Email, "Secreta123!")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(staff.Email, "otra-clave-9")).StatusCode);
     }

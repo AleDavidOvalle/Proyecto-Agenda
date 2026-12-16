@@ -133,7 +133,8 @@ public class StaffUserAdministrationTests
     {
         var staff = Add("recepcion@barberia.com", "Recepción", StaffRole.Staff);
 
-        await _administration.SetPasswordAsync(staff.Id, new SetPasswordCommand("nueva-clave-1"), default);
+        await _administration.SetPasswordAsync(
+            staff.Id, new SetPasswordCommand("nueva-clave-1"), _owner.Id, default);
 
         Assert.Equal(FakeHasher.HashOf("nueva-clave-1"), staff.PasswordHash);
     }
@@ -141,7 +142,20 @@ public class StaffUserAdministrationTests
     [Fact]
     public async Task SetPassword_ForAnUnknownUser_Throws() =>
         await Assert.ThrowsAsync<NotFoundException>(() =>
-            _administration.SetPasswordAsync(Guid.NewGuid(), new SetPasswordCommand("nueva-clave-1"), default));
+            _administration.SetPasswordAsync(
+                Guid.NewGuid(), new SetPasswordCommand("nueva-clave-1"), _owner.Id, default));
+
+    [Fact]
+    public async Task SetPassword_OfYourself_Throws_BecauseItWouldSkipTheCurrentOne()
+    {
+        var before = _owner.PasswordHash;
+
+        await Assert.ThrowsAsync<DomainException>(() => _administration.SetPasswordAsync(
+            _owner.Id, new SetPasswordCommand("nueva-clave-1"), _owner.Id, default));
+
+        Assert.Equal(before, _owner.PasswordHash);
+        Assert.Equal(0, _users.Saves);
+    }
 
     [Fact]
     public async Task GetAll_MarksTheUserWhoAsks()
@@ -159,11 +173,11 @@ public class StaffUserAdministrationTests
         var auth = new AuthService(_users, new FakeHasher(), null!);
         var staff = Add("recepcion@barberia.com", "Recepción", StaffRole.Staff);
 
-        Assert.Equal(StaffRole.Staff, await auth.GetCurrentRoleAsync(staff.Id, default));
+        Assert.Equal(StaffRole.Staff, await auth.GetCurrentRoleAsync(staff.Id, 0, default));
         staff.Update(staff.Email, staff.Name, StaffRole.Owner);
-        Assert.Equal(StaffRole.Owner, await auth.GetCurrentRoleAsync(staff.Id, default));
+        Assert.Equal(StaffRole.Owner, await auth.GetCurrentRoleAsync(staff.Id, 0, default));
         staff.Deactivate();
-        Assert.Null(await auth.GetCurrentRoleAsync(staff.Id, default));
-        Assert.Null(await auth.GetCurrentRoleAsync(Guid.NewGuid(), default));
+        Assert.Null(await auth.GetCurrentRoleAsync(staff.Id, 0, default));
+        Assert.Null(await auth.GetCurrentRoleAsync(Guid.NewGuid(), 0, default));
     }
 }

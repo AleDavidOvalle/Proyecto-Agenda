@@ -72,10 +72,17 @@ public sealed class StaffUserAdministration(
         return ToDto(user, actingUserId);
     }
 
-    /// <summary>El dueño le pone una contraseña nueva a un usuario, por ejemplo si la olvidó.</summary>
-    public async Task SetPasswordAsync(Guid id, SetPasswordCommand command, CancellationToken cancellationToken)
+    /// <summary>
+    /// El dueño le pone una contraseña nueva a otro usuario, por ejemplo si la olvidó. La suya la cambia con
+    /// <see cref="Auth.AuthService.ChangePasswordAsync"/>, que pide la actual (D-28).
+    /// </summary>
+    public async Task SetPasswordAsync(
+        Guid id, SetPasswordCommand command, Guid actingUserId, CancellationToken cancellationToken)
     {
         var user = await FindAsync(id, cancellationToken);
+        if (id == actingUserId)
+            throw new DomainException("Para cambiar tu propia contraseña tienes que escribir la actual.");
+
         StaffUser.EnsureValidPassword(command.Password);
         user.ChangePasswordHash(hasher.Hash(command.Password));
         await users.SaveChangesAsync(cancellationToken);
