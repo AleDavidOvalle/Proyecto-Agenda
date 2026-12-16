@@ -22,12 +22,14 @@ public static class DependencyInjection
         services.AddSingleton(business);
         services.AddSingleton(new PublicLinks(publicUrl));
         services.AddSingleton<AppointmentEmails>();
+        services.AddSingleton<StaffEmails>();
         services.AddSingleton(new BusinessCalendar(TimeZoneInfo.FindSystemTimeZoneById(businessTimeZoneId)));
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<CatalogQueries>();
         services.AddScoped<AvailabilityQueries>();
         services.AddScoped<BookingService>();
         services.AddScoped<AuthService>();
+        services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<PanelQueries>();
         services.AddScoped<PanelAppointmentActions>();
         services.AddScoped<ServiceAdministration>();

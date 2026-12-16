@@ -1,4 +1,5 @@
 using Agenda.Domain.Appointments;
+using Agenda.Domain.Common;
 using Agenda.Domain.Staff;
 using Agenda.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -46,7 +47,7 @@ public sealed class MigrationTests : IAsyncLifetime
             """);
 
         // La cita sí cambia: se inserta como era antes, con el hash en una columna de Appointments.
-        var code = CancellationCode.Generate();
+        var code = LinkCode.Generate();
         var appointmentId = Guid.CreateVersion7();
         var startUtc = DateTime.UtcNow.Date.AddDays(5).AddHours(14);
         await db.Database.ExecuteSqlAsync($"""
@@ -54,7 +55,7 @@ public sealed class MigrationTests : IAsyncLifetime
                 (Id, EmployeeId, ServiceId, StartUtc, EndUtc, CustomerName, CustomerEmail, CustomerPhone, Status, CancellationCodeHash)
             VALUES
                 ({appointmentId}, {employee.Id}, {service.Id}, {startUtc}, {startUtc.AddMinutes(30)},
-                 'Ana', 'ana@correo.com', '300', 'Confirmed', {CancellationCode.Hash(code)})
+                 'Ana', 'ana@correo.com', '300', 'Confirmed', {LinkCode.Hash(code)})
             """);
 
         await db.Database.MigrateAsync();

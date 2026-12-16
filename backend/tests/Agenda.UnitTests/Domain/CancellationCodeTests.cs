@@ -1,4 +1,5 @@
 using Agenda.Domain.Appointments;
+using Agenda.Domain.Common;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
 
@@ -48,18 +49,18 @@ public class CancellationCodeTests
         var appointment = Book();
         appointment.IssueCancellationCode(Now);
 
-        Assert.False(appointment.MatchesCancellationCode(CancellationCode.Generate()));
+        Assert.False(appointment.MatchesCancellationCode(LinkCode.Generate()));
         Assert.False(appointment.MatchesCancellationCode(""));
     }
 
     [Fact]
     public void MatchesCancellationCode_WithoutAnIssuedCode_IsFalse() =>
-        Assert.False(Book().MatchesCancellationCode(CancellationCode.Generate()));
+        Assert.False(Book().MatchesCancellationCode(LinkCode.Generate()));
 
     [Fact]
     public void Generate_IsUrlSafeAndDifferentEachTime()
     {
-        var codes = Enumerable.Range(0, 100).Select(_ => CancellationCode.Generate()).ToList();
+        var codes = Enumerable.Range(0, 100).Select(_ => LinkCode.Generate()).ToList();
 
         Assert.Equal(100, codes.Distinct().Count());
         Assert.All(codes, code => Assert.Matches("^[A-Za-z0-9_-]{43}$", code));
