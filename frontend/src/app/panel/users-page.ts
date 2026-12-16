@@ -11,6 +11,7 @@ import { firstValueFrom, Observable } from 'rxjs';
 import { AdminUser, SaveUser } from '../core/api-models';
 import { roleLabel } from '../core/auth/auth-session';
 import { errorMessage } from '../core/problem-details';
+import { OwnPasswordDialog } from './own-password-dialog';
 import { PasswordDialog } from './password-dialog';
 import { UserDialog } from './user-dialog';
 
@@ -55,13 +56,23 @@ export class UsersPage {
     if (command) {
       await this.run(
         user.id,
-        () => this.http.put(`/api/panel/users/${user.id}`, command),
+        // Con la versión que se leyó: si alguien guardó antes, la API responde 409 (D-27).
+        () => this.http.put(`/api/panel/users/${user.id}`, { ...command, version: user.version }),
         'Cambios guardados.',
       );
     }
   }
 
   protected async changePassword(user: AdminUser): Promise<void> {
+    // La propia se cambia escribiendo la actual (D-28); la API no acepta este otro camino para uno mismo.
+    if (user.isYou) {
+      const changed = await firstValueFrom<boolean | undefined>(
+        this.dialog.open(OwnPasswordDialog).afterClosed(),
+      );
+      if (changed) this.users.reload(); // Cambió la versión de su fila (D-27).
+      return;
+    }
+
     const password = await firstValueFrom<string | undefined>(
       this.dialog.open(PasswordDialog, { data: { name: user.name } }).afterClosed(),
     );

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Agenda.Application.Abstractions;
 using Agenda.Domain.Staff;
@@ -34,6 +35,7 @@ internal sealed class JwtAccessTokenIssuer(JwtOptions options, TimeProvider cloc
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim(JwtRegisteredClaimNames.Name, user.Name),
                 new Claim(PanelClaims.Role, user.Role.ToString()),
+                new Claim(PanelClaims.SessionVersion, user.SessionVersion.ToString(CultureInfo.InvariantCulture)),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             ]),
         });

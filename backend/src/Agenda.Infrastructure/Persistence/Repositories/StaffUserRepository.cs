@@ -33,6 +33,11 @@ internal sealed class StaffUserRepository(AgendaDbContext db) : IStaffUserReposi
         {
             await db.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            // La versión que mandó el panel ya no es la de la fila: alguien guardó primero (D-27).
+            throw new ConcurrencyConflictException(ConcurrencyConflictException.ConfigurationChanged);
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException
                                            { Number: UniqueIndexViolation or UniqueConstraintViolation })
         {

@@ -76,7 +76,7 @@ public class PanelServicesApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var created = await CreateAsync(panel, UniqueName("Corte"));
         var newName = UniqueName("Corte clásico");
 
-        var response = await panel.PutAsJsonAsync($"/api/panel/services/{created.Id}", new SaveServiceCommand(newName, 45, 30_000m));
+        var response = await panel.PutAsJsonAsync($"/api/panel/services/{created.Id}", new SaveServiceCommand(newName, 45, 30_000m, created.Version));
 
         response.EnsureSuccessStatusCode();
         var all = await panel.GetFromJsonAsync<List<AdminServiceDto>>("/api/panel/services");

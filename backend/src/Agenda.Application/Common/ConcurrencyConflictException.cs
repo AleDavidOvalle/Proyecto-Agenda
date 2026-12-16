@@ -7,4 +7,12 @@ namespace Agenda.Application.Common;
 /// </summary>
 public sealed class ConcurrencyConflictException(
     string message = "La cita acaba de cambiar. Vuelve a cargar la página para ver cómo quedó.")
-    : Exception(message);
+    : Exception(message)
+{
+    /// <summary>
+    /// El de la configuración (D-27): alguien guardó el mismo servicio, empleado o usuario después de que se abrió para
+    /// editarlo.
+    /// </summary>
+    public const string ConfigurationChanged =
+        "Alguien más guardó cambios aquí mientras editabas. Vuelve a cargar la página para ver cómo quedó y repite tu cambio.";
+}

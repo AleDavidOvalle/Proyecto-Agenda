@@ -15,6 +15,7 @@ const users = (): AdminUser[] => [
     role: 'Owner',
     isActive: true,
     isYou: true,
+    version: 'v1',
   },
   {
     id: 'u2',
@@ -23,6 +24,7 @@ const users = (): AdminUser[] => [
     role: 'Staff',
     isActive: false,
     isYou: false,
+    version: 'v2',
   },
 ];
 
@@ -97,6 +99,19 @@ describe('UsersPage', () => {
     expect(notices).toEqual(['Usuario creado.']);
   });
 
+  it('edita con PUT, con la versión que se leyó, y muestra el 409 si alguien guardó antes', async () => {
+    dialogResult = { name: 'Recepción', email: 'recepcion@barberia.com', role: 'Owner' };
+    rows()[1].querySelector<HTMLButtonElement>('button.edit')!.click();
+    await afterTheRequest();
+
+    const request = http.expectOne({ method: 'PUT', url: '/api/panel/users/u2' });
+    expect(request.request.body).toEqual({ ...(dialogResult as object), version: 'v2' });
+    const title = 'Alguien más guardó cambios aquí mientras editabas.';
+    request.flush({ title }, { status: 409, statusText: 'Conflict' });
+    await afterTheRequest();
+    expect(element().querySelector('.banner')?.textContent).toContain(title);
+  });
+
   it('cambia la contraseña de un usuario', async () => {
     dialogResult = 'otra-clave-9';
     rows()[1].querySelector<HTMLButtonElement>('button.password')!.click();
@@ -108,6 +123,15 @@ describe('UsersPage', () => {
     await afterTheRequest();
     http.expectOne('/api/panel/users').flush(users());
     expect(notices).toEqual(['Contraseña de Recepción cambiada.']);
+  });
+
+  it('la contraseña propia no pasa por la lista: la cambia el otro diálogo, y se recarga', async () => {
+    dialogResult = true;
+    rows()[0].querySelector<HTMLButtonElement>('button.password')!.click();
+    await afterTheRequest();
+
+    http.expectNone('/api/panel/users/u1/password');
+    http.expectOne('/api/panel/users').flush(users());
   });
 
   it('si el correo ya existe, muestra el mensaje de la API', async () => {

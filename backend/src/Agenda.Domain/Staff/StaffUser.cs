@@ -23,6 +23,12 @@ public sealed class StaffUser : Entity
     /// <summary>Qué puede hacer en el panel (D-25).</summary>
     public StaffRole Role { get; private set; }
 
+    /// <summary>
+    /// Sube cada vez que cambia la contraseña (D-28). El token lleva la que había al iniciar sesión: si ya no coincide,
+    /// esa sesión se abrió con una contraseña anterior y no vale.
+    /// </summary>
+    public int SessionVersion { get; private set; }
+
     /// <summary>La contraseña más corta que se acepta al crear un usuario o cambiarle la contraseña (D-26).</summary>
     public const int MinimumPasswordLength = 8;
 
@@ -61,10 +67,12 @@ public sealed class StaffUser : Entity
         Role = role;
     }
 
+    /// <summary>Cambia la contraseña y cierra todas las sesiones abiertas con la anterior (D-28).</summary>
     public void ChangePasswordHash(string passwordHash)
     {
         EnsureHash(passwordHash);
         PasswordHash = passwordHash;
+        SessionVersion++;
     }
 
     private static string ValidName(string name) =>

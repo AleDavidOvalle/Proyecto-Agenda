@@ -5,7 +5,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthSession } from '../core/auth/auth-session';
 import { errorMessage } from '../core/problem-details';
 
@@ -18,6 +18,7 @@ import { errorMessage } from '../core/problem-details';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    RouterLink,
   ],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
@@ -26,8 +27,11 @@ export class LoginPage {
   private readonly session = inject(AuthSession);
   private readonly router = inject(Router);
 
-  protected readonly expired =
-    inject(ActivatedRoute).snapshot.queryParamMap.get('sesion') === 'vencida';
+  private readonly query = inject(ActivatedRoute).snapshot.queryParamMap;
+
+  protected readonly expired = this.query.get('sesion') === 'vencida';
+  /** Viene de recuperar la contraseña (D-29). */
+  protected readonly passwordChanged = this.query.get('clave') === 'nueva';
   protected readonly submitting = signal(false);
   protected readonly error = signal<string | null>(null);
 

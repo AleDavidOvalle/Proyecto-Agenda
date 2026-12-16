@@ -94,6 +94,31 @@ describe('AuthSession', () => {
     expect(TestBed.inject(AuthSession).isAuthenticated()).toBe(false);
   });
 
+  it('al cambiar la contraseña sigue con el token nuevo (D-28)', async () => {
+    sessionStorage.setItem(
+      'agenda.session',
+      JSON.stringify({ accessToken: 'token-1', expiresAt: inHours(1), name: 'Ana', role: 'Owner' }),
+    );
+    const session = TestBed.inject(AuthSession);
+
+    const change = session.changePassword('Secreta123!', 'nueva-clave-1');
+    const request = http.expectOne({ method: 'PUT', url: '/api/panel/account/password' });
+    expect(request.request.body).toEqual({
+      currentPassword: 'Secreta123!',
+      newPassword: 'nueva-clave-1',
+    });
+    request.flush({
+      accessToken: 'token-2',
+      expiresAt: inHours(8),
+      name: 'Ana',
+      role: 'Owner',
+    } satisfies LoginResult);
+    await change;
+
+    expect(session.token()).toBe('token-2');
+    expect(sessionStorage.getItem('agenda.session')).toContain('token-2');
+  });
+
   it('cerrar sesión borra el token', () => {
     sessionStorage.setItem(
       'agenda.session',

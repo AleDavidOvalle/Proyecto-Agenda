@@ -59,7 +59,15 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         return (employee, service, appointment);
     }
 
-    private static SaveScheduleCommand Week(params WorkingDayDto[] days) => new(days);
+    private static SaveScheduleCommand Week(params WorkingDayDto[] days) => new(days, Version: null);
+
+    /// <summary>Guarda la semana como el panel: con la versión del horario que acaba de leer (D-27).</summary>
+    private static async Task<HttpResponseMessage> SaveWeekAsync(HttpClient panel, Guid employeeId, SaveScheduleCommand week)
+    {
+        var url = $"/api/panel/employees/{employeeId}/schedule";
+        var current = await panel.GetFromJsonAsync<EmployeeScheduleDto>(url);
+        return await panel.PutAsJsonAsync(url, week with { Version = current!.Version });
+    }
 
     private static WorkingDayDto Day(DayOfWeek day, int from, int to, params (int, int)[] breaks) =>
         new(day, new TimeOnly(from, 0), new TimeOnly(to, 0), breaks.Select(b => new TimeRangeDto(new TimeOnly(b.Item1, 0), new TimeOnly(b.Item2, 0))).ToList());
@@ -85,7 +93,7 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var panel = await PanelClientAsync();
         var (employee, service, _) = await SeedAsync();
 
-        var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}/schedule",
+        var response = await SaveWeekAsync(panel, employee.Id,
             Week(Day(DayOfWeek.Monday, 10, 13, (11, 12)), Day(DayOfWeek.Saturday, 8, 12)));
 
         response.EnsureSuccessStatusCode();
@@ -108,7 +116,7 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var panel = await PanelClientAsync();
         var (employee, _, _) = await SeedAsync();
 
-        var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}/schedule",
+        var response = await SaveWeekAsync(panel, employee.Id,
             Week(Day(DayOfWeek.Tuesday, 9, 18), Day(DayOfWeek.Monday, from, to, (breakFrom, breakTo))));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -123,7 +131,7 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var panel = await PanelClientAsync();
         var (employee, _, _) = await SeedAsync();
 
-        var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}/schedule",
+        var response = await SaveWeekAsync(panel, employee.Id,
             Week(Day(DayOfWeek.Monday, 9, 12), Day(DayOfWeek.Monday, 14, 18)));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -137,7 +145,7 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var (employee, _, appointment) = await SeedAsync(Utc(monday, new TimeOnly(15, 0)));
 
         // Los lunes solo hasta las 13:00: la cita de las 15:00 quedaría por fuera.
-        var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}/schedule",
+        var response = await SaveWeekAsync(panel, employee.Id,
             Week(Day(DayOfWeek.Monday, 9, 13), Day(DayOfWeek.Tuesday, 9, 18)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
@@ -157,7 +165,7 @@ public class PanelScheduleApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         var (employee, _, _) = await SeedAsync(Utc(monday, new TimeOnly(15, 0)));
 
         // Un descanso que no la pisa y otros días distintos: la cita sigue cabiendo.
-        var response = await panel.PutAsJsonAsync($"/api/panel/employees/{employee.Id}/schedule",
+        var response = await SaveWeekAsync(panel, employee.Id,
             Week(Day(DayOfWeek.Monday, 9, 18, (12, 13))));
 
         response.EnsureSuccessStatusCode();

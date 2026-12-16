@@ -1,6 +1,5 @@
 using Agenda.Domain.Appointments;
-using Agenda.Domain.Employees;
-using Agenda.Domain.Services;
+using Agenda.Domain.Common;
 using Agenda.Domain.Staff;
 using Agenda.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -34,14 +33,21 @@ public sealed class MigrationTests : IAsyncLifetime
         await using var db = CreateContext();
         await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
 
-        // Servicios y empleados no cambian en esta migración: se pueden guardar con el modelo actual.
-        var service = Service.Create("Corte", TimeSpan.FromMinutes(30), 25_000m);
-        var employee = Employee.Create("Laura");
-        db.AddRange(service, employee);
-        await db.SaveChangesAsync();
+        // Todo se inserta como era en ese esquema: el modelo actual tiene columnas que entonces no existían (por
+        // ejemplo, la versión de D-27).
+        var service = new { Id = Guid.CreateVersion7() };
+        var employee = new { Id = Guid.CreateVersion7() };
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO Services (Id, Name, DurationMinutes, Price, IsActive)
+            VALUES ({service.Id}, 'Corte', 30, 25000, 1)
+            """);
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO Employees (Id, Name, IsActive, ServiceIds, DaysOff)
+            VALUES ({employee.Id}, 'Laura', 1, '[]', '[]')
+            """);
 
         // La cita sí cambia: se inserta como era antes, con el hash en una columna de Appointments.
-        var code = CancellationCode.Generate();
+        var code = LinkCode.Generate();
         var appointmentId = Guid.CreateVersion7();
         var startUtc = DateTime.UtcNow.Date.AddDays(5).AddHours(14);
         await db.Database.ExecuteSqlAsync($"""
@@ -49,7 +55,7 @@ public sealed class MigrationTests : IAsyncLifetime
                 (Id, EmployeeId, ServiceId, StartUtc, EndUtc, CustomerName, CustomerEmail, CustomerPhone, Status, CancellationCodeHash)
             VALUES
                 ({appointmentId}, {employee.Id}, {service.Id}, {startUtc}, {startUtc.AddMinutes(30)},
-                 'Ana', 'ana@correo.com', '300', 'Confirmed', {CancellationCode.Hash(code)})
+                 'Ana', 'ana@correo.com', '300', 'Confirmed', {LinkCode.Hash(code)})
             """);
 
         await db.Database.MigrateAsync();

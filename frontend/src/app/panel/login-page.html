@@ -9,7 +9,11 @@
         <p class="message error" role="alert"><mat-icon>error</mat-icon> {{ error }}</p>
       } @else if (expired) {
         <p class="message" role="status">
-          <mat-icon>schedule</mat-icon> Tu sesión venció. Vuelve a iniciar sesión.
+          <mat-icon>schedule</mat-icon> Tu sesión se cerró. Vuelve a iniciar sesión.
+        </p>
+      } @else if (passwordChanged) {
+        <p class="message" role="status">
+          <mat-icon>check_circle</mat-icon> Tu contraseña cambió. Inicia sesión con la nueva.
         </p>
       }
 
@@ -34,5 +38,6 @@
         </button>
       </form>
     </mat-card-content>
+    <a mat-button routerLink="/panel/recuperar" class="back">¿Olvidaste tu contraseña?</a>
   </mat-card>
 </main>
