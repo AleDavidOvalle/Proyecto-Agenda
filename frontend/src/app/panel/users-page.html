@@ -67,7 +67,9 @@
               class="password"
               (click)="changePassword(user)"
               [disabled]="busyId() !== null"
-              [attr.aria-label]="'Cambiar la contraseña de ' + user.name"
+              [attr.aria-label]="
+                user.isYou ? 'Cambiar tu contraseña' : 'Cambiar la contraseña de ' + user.name
+              "
               matTooltip="Cambiar contraseña"
             >
               <mat-icon>key</mat-icon>

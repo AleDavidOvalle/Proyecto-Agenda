@@ -1,5 +1,6 @@
 import { Component, computed, inject, Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -12,6 +13,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { AuthSession } from '../core/auth/auth-session';
+import { OwnPasswordDialog } from './own-password-dialog';
 
 /** El marco del panel: el menú (Agenda, Servicios…) y la sesión; cada sección se muestra debajo (D-21). */
 @Component({
@@ -55,6 +57,14 @@ import { AuthSession } from '../core/auth/auth-session';
             <span class="role">· {{ role }}</span>
           }
         </span>
+        <button
+          mat-icon-button
+          (click)="changePassword()"
+          aria-label="Cambiar mi contraseña"
+          matTooltip="Cambiar mi contraseña"
+        >
+          <mat-icon>key</mat-icon>
+        </button>
         <button
           mat-icon-button
           (click)="logout()"
@@ -123,6 +133,7 @@ import { AuthSession } from '../core/auth/auth-session';
 export class PanelShell {
   protected readonly session = inject(AuthSession);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   /** La pestaña se marca por la ruta, aunque traiga parámetros (por ejemplo, la agenda con ?fecha=). */
   protected readonly exactly: IsActiveMatchOptions = {
@@ -173,6 +184,11 @@ export class PanelShell {
   protected readonly visibleLinks = computed(() =>
     this.links.filter((link) => !link.ownerOnly || this.session.isOwner()),
   );
+
+  /** Cada persona cambia la suya, con cualquier rol (D-28). */
+  protected changePassword(): void {
+    this.dialog.open(OwnPasswordDialog);
+  }
 
   protected logout(): void {
     this.session.logout();

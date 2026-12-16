@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MinimumPasswordLength } from './user-dialog';
 
-/** El dueño le pone una contraseña nueva a un usuario (por ejemplo, si la olvidó). Devuelve la contraseña. */
+/** El dueño le pone una contraseña nueva a otro usuario (por ejemplo, si la olvidó). Devuelve la contraseña. */
 @Component({
   selector: 'app-password-dialog',
   imports: [
@@ -23,8 +23,8 @@ import { MinimumPasswordLength } from './user-dialog';
     <form [formGroup]="form" (ngSubmit)="save()">
       <mat-dialog-content class="fields">
         <p>
-          La contraseña de {{ data.name }} cambia ya; la anterior deja de servir para iniciar
-          sesión.
+          La contraseña de {{ data.name }} cambia ya. La anterior deja de servir, y si tiene la
+          sesión abierta, se cierra.
         </p>
         <mat-form-field appearance="outline">
           <mat-label>Contraseña nueva</mat-label>

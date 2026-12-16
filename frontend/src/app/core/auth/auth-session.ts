@@ -12,7 +12,7 @@ export function roleLabel(role: PanelRole): string {
   return RoleLabels[role];
 }
 
-/** Lo que devuelve POST /api/auth/login. */
+/** Lo que devuelven POST /api/auth/login y PUT /api/panel/account/password. */
 export interface LoginResult {
   accessToken: string;
   /** Cuándo vence el token (8 horas, D-10). */
@@ -51,8 +51,18 @@ export class AuthSession {
     const result = await firstValueFrom(
       this.http.post<LoginResult>('/api/auth/login', { email, password }),
     );
-    sessionStorage.setItem(StorageKey, JSON.stringify(result));
-    this.session.set(result);
+    this.store(result);
+  }
+
+  /**
+   * Cambia la contraseña de quien tiene la sesión (D-28). La API cierra todas las sesiones abiertas con la anterior,
+   * también esta, y devuelve un token nuevo para seguir.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const result = await firstValueFrom(
+      this.http.put<LoginResult>('/api/panel/account/password', { currentPassword, newPassword }),
+    );
+    this.store(result);
   }
 
   logout(): void {
@@ -76,6 +86,11 @@ export class AuthSession {
 
   isAuthenticated(): boolean {
     return this.token() !== null;
+  }
+
+  private store(result: LoginResult): void {
+    sessionStorage.setItem(StorageKey, JSON.stringify(result));
+    this.session.set(result);
   }
 }
 
