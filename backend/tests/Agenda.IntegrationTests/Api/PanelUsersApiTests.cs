@@ -28,6 +28,14 @@ public class PanelUsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
     private static string UniqueEmail() => $"{Guid.NewGuid():N}@barberia.com";
 
+    /// <summary>La versión del usuario como la ve el panel en la lista (D-27).</summary>
+    private async Task<string> VersionOfAsync(Guid userId, string token)
+    {
+        var users = await (await SendAsync(HttpMethod.Get, "/api/panel/users", token))
+            .Content.ReadFromJsonAsync<List<AdminUserDto>>();
+        return users!.Single(u => u.Id == userId).Version;
+    }
+
     [Fact]
     public async Task Owner_CreatesAUser_WhoCanLogInWithTheInitialPassword()
     {
@@ -83,11 +91,11 @@ public class PanelUsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         // Su token dice "Owner", pero la base ya dice "Staff": vale la base.
         await SendAsync(HttpMethod.Put, $"/api/panel/users/{other.Id}", owner,
-            new UpdateUserCommand("Marta", other.Email, "Staff"));
+            new UpdateUserCommand("Marta", other.Email, "Staff", await VersionOfAsync(other.Id, owner)));
         Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(HttpMethod.Get, "/api/panel/services", otherToken)).StatusCode);
 
         await SendAsync(HttpMethod.Put, $"/api/panel/users/{other.Id}", owner,
-            new UpdateUserCommand("Marta", other.Email, "Owner"));
+            new UpdateUserCommand("Marta", other.Email, "Owner", await VersionOfAsync(other.Id, owner)));
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, "/api/panel/services", otherToken)).StatusCode);
     }
 
@@ -105,15 +113,17 @@ public class PanelUsersApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task ANewPassword_ReplacesTheOldOne()
+    public async Task ANewPassword_ReplacesTheOldOne_AndEndsTheSessionsOpenedWithIt()
     {
-        var (staff, _) = await factory.CreatePanelUserAndLoginAsync("Recepción", StaffRole.Staff);
+        var (staff, staffToken) = await factory.CreatePanelUserAndLoginAsync("Recepción", StaffRole.Staff);
         var owner = await factory.LoginAsNewPanelUserAsync();
 
         var response = await SendAsync(HttpMethod.Put, $"/api/panel/users/{staff.Id}/password", owner,
             new SetPasswordCommand("otra-clave-9"));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await SendAsync(HttpMethod.Get, "/api/panel/agenda?date=2027-01-04", staffToken)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(staff.Email, "Secreta123!")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(staff.Email, "otra-clave-9")).StatusCode);
     }

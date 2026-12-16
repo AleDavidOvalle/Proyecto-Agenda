@@ -75,4 +75,25 @@ describe('authInterceptor', () => {
       queryParams: { sesion: 'vencida' },
     });
   });
+
+  it('un 401 de una petición con el token anterior no cierra la sesión nueva (D-28)', async () => {
+    signIn();
+    setUp();
+    const session = TestBed.inject(AuthSession);
+
+    const late = firstValueFrom(http.get('/api/panel/agenda'));
+    const change = session.changePassword('Secreta123!', 'nueva-clave-1');
+    backend.expectOne('/api/panel/account/password').flush({
+      accessToken: 'token-2',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      name: 'Ana',
+      role: 'Owner',
+    });
+    await change;
+    backend.expectOne('/api/panel/agenda').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    await expect(late).rejects.toMatchObject({ status: 401 });
+    expect(session.token()).toBe('token-2');
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
 });

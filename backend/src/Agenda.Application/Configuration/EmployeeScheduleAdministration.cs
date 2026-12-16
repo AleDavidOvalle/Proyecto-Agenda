@@ -11,11 +11,18 @@ public sealed record WorkingDayDto(DayOfWeek Day, TimeOnly Start, TimeOnly End, 
 
 /// <param name="Days">Solo los días que trabaja; los que no están, no trabaja.</param>
 /// <param name="DaysOff">Los días libres de hoy en adelante.</param>
+/// <param name="Version">La versión del empleado (D-27): el horario está en su fila, así que cambia con cualquier cambio
+/// suyo, también al agregar o quitar un día libre.</param>
 public sealed record EmployeeScheduleDto(
-    Guid EmployeeId, string EmployeeName, IReadOnlyList<WorkingDayDto> Days, IReadOnlyList<DateOnly> DaysOff);
+    Guid EmployeeId,
+    string EmployeeName,
+    IReadOnlyList<WorkingDayDto> Days,
+    IReadOnlyList<DateOnly> DaysOff,
+    string Version);
 
 /// <param name="Days">La semana completa: los días que no están quedan sin horario.</param>
-public sealed record SaveScheduleCommand(IReadOnlyList<WorkingDayDto> Days);
+/// <param name="Version">La versión que se leyó (D-27).</param>
+public sealed record SaveScheduleCommand(IReadOnlyList<WorkingDayDto> Days, string? Version);
 
 /// <summary>
 /// El horario de cada empleado (D-21). La semana se guarda completa y se aplica con los métodos de la entidad, día por
@@ -26,7 +33,8 @@ public sealed class EmployeeScheduleAdministration(
     IEmployeeRepository employees,
     PendingAppointments pendingAppointments,
     BusinessCalendar calendar,
-    TimeProvider clock)
+    TimeProvider clock,
+    IEntityVersions versions)
 {
     public async Task<EmployeeScheduleDto> GetAsync(Guid employeeId, CancellationToken cancellationToken) =>
         ToDto(await FindAsync(employeeId, cancellationToken));
@@ -37,6 +45,7 @@ public sealed class EmployeeScheduleAdministration(
             throw new DomainException("Cada día de la semana puede aparecer una sola vez.");
 
         var employee = await FindAsync(employeeId, cancellationToken);
+        versions.Expect(employee, command.Version);
         await ChangeAsync(employee, () =>
         {
             foreach (var day in Enum.GetValues<DayOfWeek>())
@@ -111,6 +120,6 @@ public sealed class EmployeeScheduleAdministration(
             .ToList();
         var today = Today();
         var daysOff = employee.DaysOff.Where(d => d >= today).Order().ToList();
-        return new EmployeeScheduleDto(employee.Id, employee.Name, days, daysOff);
+        return new EmployeeScheduleDto(employee.Id, employee.Name, days, daysOff, versions.Of(employee));
     }
 }

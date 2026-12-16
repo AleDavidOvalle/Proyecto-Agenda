@@ -110,6 +110,44 @@ public class PanelAuthApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Login_ManyWrongPasswordsAtOnce_ChecksOnlyFive_AndBlocksTheRest()
+    {
+        var user = await SeedUserAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => LoginAsync(user.Email, $"intento-{i}")));
+
+        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized));
+        Assert.Equal(15, responses.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+
+        var blocked = await LoginAsync(user.Email, Password); // La correcta tampoco pasa.
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.InRange(blocked.Headers.RetryAfter!.Delta!.Value, TimeSpan.FromMinutes(13), TimeSpan.FromMinutes(15));
+        Assert.StartsWith("Demasiados intentos fallidos.", (await blocked.Content.ReadFromJsonAsync<ProblemDetails>())!.Title);
+    }
+
+    [Fact]
+    public async Task Login_WritingTheEmailInAnotherWay_DoesNotSkipTheLimit()
+    {
+        // SQL Server toma por iguales la "a" normal y la de ancho completo ("ａ"); el texto, en cambio, es distinto.
+        var user = await SeedUserAsync();
+        var lookalike = user.Email.Replace("@barberia", "@ｂarberia");
+        Assert.Equal(HttpStatusCode.OK, (await LoginAsync(lookalike, Password)).StatusCode);
+        for (var i = 0; i < 5; i++)
+            await LoginAsync(user.Email, "equivocada");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(lookalike, Password)).StatusCode);
+    }
+
+    [Fact]
+    public void PasswordHasher_WithoutAHash_NeverMatches()
+    {
+        var hasher = factory.Services.GetRequiredService<IPasswordHasher>();
+
+        Assert.False(hasher.Verify(null, Password));
+        Assert.True(hasher.Verify(hasher.Hash(Password), Password));
+    }
+
+    [Fact]
     public async Task Panel_WithoutToken_ReturnsUnauthorizedAsProblemDetails()
     {
         var response = await GetDayAsync(token: null);

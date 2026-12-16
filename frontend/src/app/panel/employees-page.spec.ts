@@ -10,13 +10,27 @@ import { EmployeeDialogData } from './employee-dialog';
 import { EmployeesPage } from './employees-page';
 
 const services = (): AdminService[] => [
-  { id: 's1', name: 'Corte de cabello', durationMinutes: 30, price: 25000, isActive: true },
-  { id: 's2', name: 'Arreglo de barba', durationMinutes: 15, price: 15000, isActive: true },
+  {
+    id: 's1',
+    name: 'Corte de cabello',
+    durationMinutes: 30,
+    price: 25000,
+    isActive: true,
+    version: 'v1',
+  },
+  {
+    id: 's2',
+    name: 'Arreglo de barba',
+    durationMinutes: 15,
+    price: 15000,
+    isActive: true,
+    version: 'v1',
+  },
 ];
 
 const employees = (): AdminEmployee[] => [
-  { id: 'e1', name: 'Laura Gómez', isActive: true, serviceIds: ['s1', 's2'] },
-  { id: 'e2', name: 'Pedro Ruiz', isActive: false, serviceIds: [] },
+  { id: 'e1', name: 'Laura Gómez', isActive: true, serviceIds: ['s1', 's2'], version: 'v1' },
+  { id: 'e2', name: 'Pedro Ruiz', isActive: false, serviceIds: [], version: 'v1' },
 ];
 
 describe('EmployeesPage', () => {
@@ -97,7 +111,9 @@ describe('EmployeesPage', () => {
     await afterTheRequest();
 
     expect(dialogData?.employee?.id).toBe('e1');
-    http.expectOne({ method: 'PUT', url: '/api/panel/employees/e1' }).flush({});
+    const request = http.expectOne({ method: 'PUT', url: '/api/panel/employees/e1' });
+    expect(request.request.body.version).toBe('v1'); // La que se leyó (D-27).
+    request.flush({});
     await afterTheRequest();
     http.expectOne('/api/panel/employees').flush(employees());
   });

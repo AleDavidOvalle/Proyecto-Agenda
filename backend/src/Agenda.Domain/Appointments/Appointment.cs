@@ -87,14 +87,14 @@ public sealed class Appointment : Entity
     /// </summary>
     public string IssueCancellationCode(DateTime nowUtc)
     {
-        var code = CancellationCode.Generate();
-        _cancellationCodes.Add(new IssuedCancellationCode(CancellationCode.Hash(code), nowUtc));
+        var code = LinkCode.Generate();
+        _cancellationCodes.Add(new IssuedCancellationCode(LinkCode.Hash(code), nowUtc));
         return code;
     }
 
     /// <summary>Si el código del link es uno de los de esta cita.</summary>
     public bool MatchesCancellationCode(string code) =>
-        !string.IsNullOrEmpty(code) && _cancellationCodes.Any(issued => CancellationCode.Matches(code, issued.Hash));
+        !string.IsNullOrEmpty(code) && _cancellationCodes.Any(issued => LinkCode.Matches(code, issued.Hash));
 
     /// <summary>Si toca mandar el recordatorio: la cita sigue confirmada, ya es la hora y no se ha mandado.</summary>
     public bool IsReminderDue(DateTime nowUtc) =>

@@ -5,6 +5,7 @@ using System.Web;
 using Agenda.Application.Availability;
 using Agenda.Application.Booking;
 using Agenda.Domain.Appointments;
+using Agenda.Domain.Common;
 using Agenda.Domain.Employees;
 using Agenda.Domain.Services;
 using Agenda.Infrastructure.Email;
@@ -85,7 +86,14 @@ public partial class EmailAndCancellationApiTests(ApiFactory factory) : IClassFi
 
         Assert.Single(factory.Emails.Sent, m => m.To == email.To);
         await using var db = factory.CreateDbContext();
-        Assert.NotNull((await db.OutboxEmails.SingleAsync(e => e.Id == email.Id)).SentUtc);
+        var stored = await db.OutboxEmails.SingleAsync(e => e.Id == email.Id);
+        Assert.NotNull(stored.SentUtc);
+
+        // D-29: el cliente recibe el link completo, pero en la base ya no queda el código.
+        var code = ReadCancelLink(email.Body).Code;
+        Assert.Contains(code, factory.Emails.Sent.Single(m => m.To == email.To).Body);
+        Assert.DoesNotContain(code, stored.Body);
+        Assert.Contains("codigo=(oculto)", stored.Body);
     }
 
     [Fact]
@@ -141,7 +149,7 @@ public partial class EmailAndCancellationApiTests(ApiFactory factory) : IClassFi
         var (appointment, _) = await BookAsync(service, employee, 10);
 
         var response = await _client.PostAsJsonAsync($"/api/appointments/{appointment.Id}/cancel",
-            new { code = CancellationCode.Generate() });
+            new { code = LinkCode.Generate() });
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();

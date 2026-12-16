@@ -40,14 +40,17 @@ public sealed class PanelUsersController(StaffUserAdministration administration)
     public Task<AdminUserDto> Update(Guid id, UpdateUserCommand command, CancellationToken cancellationToken) =>
         administration.UpdateAsync(id, command, User.StaffUserId(), cancellationToken);
 
-    /// <summary>Le pone una contraseña nueva (por ejemplo, si la olvidó).</summary>
+    /// <summary>
+    /// Le pone una contraseña nueva a otro usuario (por ejemplo, si la olvidó) y cierra sus sesiones. 400 si es el
+    /// propio: para eso está <c>PUT /api/panel/account/password</c>, que pide la actual (D-28).
+    /// </summary>
     [HttpPut("{id:guid}/password")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> SetPassword(Guid id, SetPasswordCommand command, CancellationToken cancellationToken)
     {
-        await administration.SetPasswordAsync(id, command, cancellationToken);
+        await administration.SetPasswordAsync(id, command, User.StaffUserId(), cancellationToken);
         return NoContent();
     }
 

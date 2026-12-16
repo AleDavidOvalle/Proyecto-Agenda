@@ -16,8 +16,18 @@ internal sealed class PasswordHasher : IPasswordHasher
     // El hasher de Identity recibe el usuario por si otra implementación quisiera usarlo; la de por defecto lo ignora.
     private static readonly StaffUser NoUser = null!;
 
+    // El hash de una contraseña al azar que nadie conoce, con el mismo costo que los demás. Se calcula al crear el hasher,
+    // no en el primer login de un correo sin usuario: ese tardaría el doble.
+    private readonly string _decoyHash;
+
+    public PasswordHasher() => _decoyHash = Hash(Guid.NewGuid().ToString());
+
     public string Hash(string password) => _hasher.HashPassword(NoUser, password);
 
-    public bool Verify(string passwordHash, string password) =>
-        _hasher.VerifyHashedPassword(NoUser, passwordHash, password) != PasswordVerificationResult.Failed;
+    public bool Verify(string? passwordHash, string password)
+    {
+        var matches = _hasher.VerifyHashedPassword(NoUser, passwordHash ?? _decoyHash, password)
+            != PasswordVerificationResult.Failed;
+        return passwordHash is not null && matches;
+    }
 }

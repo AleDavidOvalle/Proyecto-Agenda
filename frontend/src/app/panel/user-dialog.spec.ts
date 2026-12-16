@@ -56,6 +56,7 @@ describe('UserDialog', () => {
       role: 'Owner',
       isActive: true,
       isYou: true,
+      version: 'v1',
     });
 
     expect(element.querySelector('input[formcontrolname="password"]')).toBeNull();

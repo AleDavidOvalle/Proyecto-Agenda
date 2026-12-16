@@ -18,6 +18,17 @@ export const routes: Routes = [
     loadComponent: () => import('./panel/login-page').then((m) => m.LoginPage),
   },
   {
+    path: 'panel/recuperar',
+    title: 'Panel · Recuperar contraseña',
+    loadComponent: () => import('./panel/recover-password-page').then((m) => m.RecoverPasswordPage),
+  },
+  {
+    // El link del correo (D-29).
+    path: 'panel/restablecer',
+    title: 'Panel · Contraseña nueva',
+    loadComponent: () => import('./panel/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
+  {
     // Todo el panel comparte el menú de arriba (D-21) y exige la sesión.
     path: 'panel',
     canActivate: [authGuard],

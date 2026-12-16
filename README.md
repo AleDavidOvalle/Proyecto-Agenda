@@ -6,7 +6,7 @@ Sistema de citas para negocios pequeños. El cliente entra a una página públic
 la hora, y reserva sin crear cuenta. El negocio ve su agenda del día o de la semana en un panel que se actualiza solo cuando
 entra una cita. El ejemplo es una barbería, "Barbería La Navaja".
 
-Está hecho con .NET 10 y Angular 22, con Clean Architecture y 344 pruebas automáticas. La regla más importante, que
+Está hecho con .NET 10 y Angular 22, con Clean Architecture y 407 pruebas automáticas. La regla más importante, que
 un turno no se pueda reservar dos veces, se garantiza en SQL Server y se prueba con 10 reservas simultáneas contra una
 base real.
 
@@ -27,6 +27,9 @@ base real.
 - El dueño administra los usuarios del panel: los crea con una contraseña inicial, les cambia el rol o la contraseña y
   los desactiva. Un usuario desactivado pierde la sesión que tenía abierta en su siguiente clic, y un cambio de rol
   vale desde ese momento, sin esperar a que venza el token.
+- Cada persona cambia su propia contraseña, escribiendo la actual. Al cambiarla se cierran las sesiones que tenga
+  abiertas en otros equipos. Si la olvidó, la recupera con un link que le llega al correo, vence en 30 minutos y sirve
+  una sola vez.
 - Ve el día como una agenda: una columna por empleado, su horario y sus descansos, cada cita del alto de su duración y
   una línea en la hora actual. Al tocar una cita ve los datos de contacto del cliente y su historial: quién la
   reservó, quién le cambió el estado y cuándo.
@@ -65,6 +68,10 @@ base real.
   la vez, o el cliente cancela justo cuando se encola su recordatorio, el segundo cambio no se guarde (D-23). Las
   pruebas provocan esa carrera a propósito, con una bandeja de salida que guarda otro cambio en el instante justo
   ([`ConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConcurrencyApiTests.cs)).
+- **Dos personas editando la configuración tampoco se pisan.** Servicios, empleados y usuarios tienen la misma
+  `rowversion`: el panel recibe la versión al leer y la devuelve al editar, y si alguien guardó en el medio, la API
+  responde 409 en vez de borrar su cambio (D-27,
+  [`ConfigurationConcurrencyApiTests.cs`](backend/tests/Agenda.IntegrationTests/Api/ConfigurationConcurrencyApiTests.cs)).
 - **Cada cambio de estado queda en el historial de la cita.** El único método de la entidad que cambia el estado
   también agrega la fila al historial, así que ningún cambio se puede saltar el registro
   ([`Appointment.cs`](backend/src/Agenda.Domain/Appointments/Appointment.cs), D-24). Quién lo hizo sale del token,
@@ -77,9 +84,13 @@ base real.
 - **Ningún correo se pierde.** La cita y su correo se guardan en la misma transacción, en una bandeja de salida
   (outbox), y un proceso en segundo plano los envía con reintentos
   ([`OutboxProcessor.cs`](backend/src/Agenda.Infrastructure/Email/OutboxProcessor.cs), D-14).
-- **El link para cancelar no se puede falsificar.** Lleva un código aleatorio de 32 bytes y en la base solo se guarda su
-  hash SHA-256, que se compara en tiempo constante
-  ([`CancellationCode.cs`](backend/src/Agenda.Domain/Appointments/CancellationCode.cs), D-15).
+- **Los links de los correos no se pueden falsificar.** El de cancelar una cita y el de recuperar la contraseña llevan un
+  código aleatorio de 32 bytes, y en la base solo se guarda su hash SHA-256
+  ([`LinkCode.cs`](backend/src/Agenda.Domain/Common/LinkCode.cs), D-15 y D-29). Al enviar el correo, el código también
+  se quita de la copia que queda en la bandeja de salida.
+- **El login no revela quién tiene cuenta ni deja probar contraseñas sin límite.** Después de 5 equivocadas en 15 minutos
+  responde 429, exista o no el usuario, y con un correo sin cuenta tarda lo mismo. Una prueba manda 20 intentos a la vez
+  y solo se revisan 5 ([`PasswordAttempts.cs`](backend/src/Agenda.Application/Auth/PasswordAttempts.cs), D-30).
 - **Zonas horarias.** La base guarda UTC; los turnos se calculan y se muestran en la zona del negocio
   ([`BusinessCalendar.cs`](backend/src/Agenda.Application/Common/BusinessCalendar.cs)). El panel nunca pasa las horas a
   la zona del navegador ([`agenda-layout.ts`](frontend/src/app/panel/agenda-layout.ts)).
@@ -111,10 +122,10 @@ backend/
     Agenda.Infrastructure/  EF Core, SQL Server, correo, procesos en segundo plano
     Agenda.Api/             Controllers, JWT, SignalR; solo compone
   tests/
-    Agenda.UnitTests/          Reglas del dominio y casos de uso (83)
+    Agenda.UnitTests/          Reglas del dominio y casos de uso (151)
     Agenda.ArchitectureTests/  Dependencias entre capas (4)
-    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (46)
-frontend/                   Angular: página de reservas y panel del negocio (106 pruebas con Vitest)
+    Agenda.IntegrationTests/   API completa contra SQL Server real con Testcontainers (134)
+frontend/                   Angular: página de reservas y panel del negocio (118 pruebas con Vitest)
 docker-compose.yml          Demo completa en una máquina (D-17)
 ```
 
@@ -169,8 +180,8 @@ de Angular pasa `/api` y `/hubs` a la API (`proxy.conf.json`). Para probar el pa
 ### Pruebas
 
 ```bash
-cd backend && dotnet test     # 238 pruebas; las de integración necesitan Docker encendido
-cd frontend && npm test       # 106 pruebas
+cd backend && dotnet test     # 289 pruebas; las de integración necesitan Docker encendido
+cd frontend && npm test       # 118 pruebas
 ```
 
 ## API
@@ -184,7 +195,9 @@ cd frontend && npm test       # 106 pruebas
 | `POST /api/appointments` | Reserva un turno; 409 si ya no está libre |
 | `GET /api/appointments/{id}?code=…` | La cita del link del correo; 404 si el link no es válido |
 | `POST /api/appointments/{id}/cancel` | El cliente cancela con el código del link, hasta 2 horas antes |
-| `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden |
+| `POST /api/auth/login` | Inicia sesión en el panel y devuelve el token; 401 si los datos no coinciden, 429 después de 5 intentos fallidos |
+| `POST /api/auth/password-reset-request` | Envía el link para recuperar la contraseña; 204 exista o no el correo |
+| `POST /api/auth/password-reset` | Pone una contraseña nueva con el código del link; 404 si venció o ya se usó |
 | `GET /api/panel/agenda?date=2026-12-07` | 🔒 La agenda del día: cada empleado con su horario y las citas con los datos de contacto |
 | `GET /api/panel/agenda/week?date=2026-12-10` | 🔒 La semana de ese día, de lunes a domingo: el horario de cada empleado por día y las citas |
 | `POST /api/panel/appointments/{id}/attended` | 🔒 El cliente vino (desde la hora de inicio) |
@@ -192,7 +205,7 @@ cd frontend && npm test       # 106 pruebas
 | `POST /api/panel/appointments/{id}/cancel` | 🔒 El negocio cancela: el turno se libera y al cliente le llega un correo |
 | `GET /api/panel/services` | 🔒 Todos los servicios, también los inactivos |
 | `POST /api/panel/services` | 🔒 Crea un servicio; 400 si el nombre, la duración o el precio no son válidos |
-| `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian |
+| `PUT /api/panel/services/{id}` | 🔒 Cambia nombre, duración y precio; las citas reservadas no cambian. Con la versión que se leyó: 409 si alguien guardó antes (D-27), igual al editar un empleado, su semana o un usuario |
 | `POST /api/panel/services/{id}/activate` · `/deactivate` | 🔒 Vuelve a ofrecerlo o deja de ofrecerlo en la página |
 | `GET /api/panel/employees` | 🔒 Todos los empleados, también los inactivos, con los servicios que presta cada uno |
 | `POST /api/panel/employees` · `PUT /api/panel/employees/{id}` | 🔒 Crea o edita un empleado: nombre y servicios |
@@ -202,8 +215,9 @@ cd frontend && npm test       # 106 pruebas
 | `POST` · `DELETE /api/panel/employees/{id}/days-off/{fecha}` | 🔒 Agrega o quita un día libre; agregarlo responde 409 si ese día tiene citas |
 | `GET /api/panel/users` | 🔒 Todos los usuarios del panel, también los inactivos |
 | `POST /api/panel/users` · `PUT /api/panel/users/{id}` | 🔒 Crea (con contraseña inicial) o edita nombre, correo y rol; 409 si el correo ya es de otro |
-| `PUT /api/panel/users/{id}/password` | 🔒 Le pone una contraseña nueva |
+| `PUT /api/panel/users/{id}/password` | 🔒 Le pone una contraseña nueva a otro usuario y cierra sus sesiones; 400 si es el propio |
 | `POST /api/panel/users/{id}/activate` · `/deactivate` | 🔒 Nadie puede desactivarse a sí mismo (400) |
+| `PUT /api/panel/account/password` | 🔒 Cada persona cambia la suya, con cualquier rol: 400 si la actual no es correcta. Cierra sus otras sesiones y devuelve un token nuevo |
 | `/hubs/agenda` (SignalR) | 🔒 Avisa `AgendaChanged` con la fecha cada vez que cambia la agenda de un día |
 
 Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con el mensaje en español (D-08).
@@ -223,14 +237,11 @@ Los errores de negocio responden 400, 404 o 409 en formato ProblemDetails, con e
 
 El proyecto cubre el flujo completo de una reserva, pero no todo lo que necesitaría un negocio real:
 
-- **Contraseñas:** cada usuario no puede cambiar su propia contraseña ni recuperarla por correo; se la cambia el dueño
-  (D-26).
-- **Ediciones al mismo tiempo:** si dos personas editan lo mismo de la configuración a la vez, se guarda lo último
-  (D-21).
 - **Producción:** no hay despliegue (D-06). Faltaría modo Production, HTTPS, un usuario de base de datos con menos
   permisos que `sa`, migraciones como un paso aparte y los secretos en un gestor (D-17).
 - **Una sola instancia:** la bandeja de salida y el recordatorio suponen una sola instancia de la API (D-14); con
-  varias, dos podrían enviar el mismo correo.
+  varias, dos podrían enviar el mismo correo. El límite de intentos del login también vive en la memoria de esa
+  instancia (D-30).
 
 ## Cómo se construyó
 

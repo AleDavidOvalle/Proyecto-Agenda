@@ -14,6 +14,10 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
         builder.Property(s => s.Name).HasMaxLength(100).IsRequired();
         builder.Property(s => s.Price).HasPrecision(10, 2);
 
+        // D-27: concurrencia optimista. El panel manda la versión que leyó al editar; si alguien guardó en el medio, la
+        // fila ya tiene otra y el UPDATE no actualiza nada.
+        builder.Property<byte[]>(EntityVersions.Property).IsRowVersion();
+
         // La duración se guarda en minutos: un número es más claro que el tipo time de SQL Server.
         builder.Property(s => s.Duration)
             .HasColumnName("DurationMinutes")

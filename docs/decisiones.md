@@ -55,7 +55,7 @@ El login devuelve un JWT firmado con HMAC-SHA256 que dura 8 horas, una jornada d
 vencer, se vuelve a iniciar sesión. Si el correo no existe, la contraseña está mal o el usuario está desactivado, la
 respuesta es la misma (401, "Correo o contraseña incorrectos."), para que el login no sirva para averiguar qué correos
 tienen cuenta. No hay registro público: en desarrollo el usuario se crea con los datos de ejemplo. Mejoras futuras:
-refresh token, roles (dueño y empleado) y limitar los intentos de login.
+refresh token, roles (dueño y empleado, resuelto en D-25) y limitar los intentos de login (resuelto en D-30).
 
 ## D-11 · Angular Material y la API en el mismo origen, sin CORS
 El frontend usa Angular Material: trae ya hechos el selector de fecha, el stepper y los formularios accesibles, y es
@@ -111,10 +111,10 @@ supone una sola instancia de la API: con varias, dos podrían enviar el mismo co
 ## D-15 · El link para cancelar lleva un código aleatorio, y en la base solo se guarda su hash
 Al reservar, cada cita recibe un código aleatorio de 32 bytes que solo va en el link del correo
 (`/cancelar?cita=…&codigo=…`). En la base se guarda su hash SHA-256, nunca el código: si alguien roba la base, no puede
-armar links para cancelar citas, igual que con los links de "olvidé mi contraseña". Basta SHA-256 (sin un hash lento
-como PBKDF2) porque el código es aleatorio y largo: no se puede adivinar probando. La comparación es en tiempo
-constante. Si la cita no existe o el código no coincide, la respuesta es la misma (404), así el link no revela qué
-citas existen.
+armar links para cancelar citas, igual que con los links de "olvidé mi contraseña" (cierto del todo desde D-29, que
+quita el código de los correos ya enviados). Basta SHA-256 (sin un hash lento como PBKDF2) porque el código es aleatorio
+y largo: no se puede adivinar probando. La comparación es en tiempo constante. Si la cita no existe o el código no
+coincide, la respuesta es la misma (404), así el link no revela qué citas existen.
 
 La página del link primero muestra la cita y pide confirmar, y la cancelación es un POST aparte: los programas de
 correo abren los links para revisarlos, y si un GET cancelara, la cita se cancelaría sin que nadie lo pida. La regla de
@@ -240,7 +240,7 @@ ver con ella. No se puede dar un día libre en una fecha pasada; quitar un día 
 horas. Si se agrega un día libre con cambios de la semana sin guardar, la pantalla los conserva.
 
 No hay roles: cualquier usuario del panel puede configurar (los roles llegaron en D-25). Si dos personas editan lo
-mismo a la vez, se guarda lo último. Las dos cosas quedan como mejoras futuras.
+mismo a la vez, se guarda lo último (resuelto en D-27).
 
 ## D-22 · La agenda de la semana muestra a un empleado a la vez
 El panel tiene una vista de semana además de la del día, en la misma pestaña Agenda: un selector Día/Semana cambia de
@@ -374,7 +374,122 @@ login, y si se equivoca, la API responde 403.
 
 Cambiar la contraseña no cierra las sesiones que ya estaban abiertas con la anterior: el token sigue siendo válido
 hasta que venza o hasta que el usuario se desactive. Si la contraseña se filtró, el dueño desactiva al usuario (cierra
-la sesión de inmediato), le pone otra y lo vuelve a activar. Una conexión de SignalR ya abierta tampoco se corta al
+la sesión de inmediato), le pone otra y lo vuelve a activar (cambió en D-28: ahora sí las cierra). Una conexión de SignalR ya abierta tampoco se corta al
 desactivar: solo recibe avisos de que cambió un día, sin datos, y el siguiente pedido de la agenda ya responde 401.
 
-Queda como mejora futura que cada persona cambie su propia contraseña o la recupere por correo.
+Queda como mejora futura que cada persona cambie su propia contraseña (resuelto en D-28) o la recupere por correo (resuelto en D-29).
+
+## D-27 · Al editar la configuración se manda la versión que se leyó: si alguien guardó antes, 409
+Desde D-21, si dos personas abrían el mismo servicio, empleado o usuario y las dos guardaban, quedaba lo último que
+llegó y el primer cambio se perdía sin que nadie se enterara. Con D-26 hay más de una persona con el rol de dueño, así
+que el caso deja de ser teórico.
+
+Se usa la misma columna `rowversion` de D-23, ahora en `Services`, `Employees` y `StaffUsers`. La diferencia con las
+citas es que aquí la lectura y el guardado están en **peticiones distintas**: el formulario se abre en una y se guarda
+minutos después en otra. Por eso la versión viaja al panel: cada DTO de administración la trae (en base64, un texto
+opaco para el cliente) y cada `PUT` la devuelve. Al guardar, la versión recibida se pone como valor original de la
+propiedad, así que EF la usa en el `WHERE` del `UPDATE` y es SQL Server el que compara, también contra quien guarde
+entre la lectura y el guardado de esa misma petición. Si no coincide, 409 con "Alguien más guardó cambios aquí mientras
+editabas…" y no se guarda nada.
+
+Application no sabe qué es una `rowversion`: pide la versión y la exige a través de `IEntityVersions`, que implementa
+Infrastructure (`EntityVersions`). Un `PUT` sin versión es un 400: el cliente tiene que mandar la que leyó; si no, la
+regla se podría saltar sin querer. Una versión mal formada se trata como un cambio de otro (409).
+
+Qué la cambia y qué la exige:
+- **Solo los `PUT` (editar) la exigen.** Activar, desactivar y agregar o quitar un día libre son órdenes completas en sí
+  mismas ("desactívalo"), no un formulario que reemplaza lo que había, así que no pisan nada que otro haya escrito.
+- **Todo cambio de la fila la cambia.** El horario, los descansos, los días libres y los servicios de un empleado son
+  columnas JSON de su fila (D-21), así que también cambian su versión. Es conservador: si alguien le cambia el nombre a
+  un empleado mientras otra persona edita su horario, el horario responde 409 aunque no se pisaran. Se prefirió eso a
+  versionar cada parte por separado, que daría más columnas para un caso que casi no pasa.
+- La página del horario agrega días libres sin perder la semana que se está editando (D-21). Después de agregarlo,
+  recarga el horario y toma la versión nueva, así que la semana se guarda sin chocar consigo misma.
+
+Después de un 409, el panel muestra el aviso y no recarga solo: en el horario, recargar tomaría la versión nueva y el
+siguiente guardado pisaría el cambio del otro, que es justo lo que se quiere evitar. La persona recarga, ve cómo quedó y
+repite su cambio.
+
+Se descartó usar el encabezado `If-Match` con un `ETag`, que es lo estándar en HTTP: la lista devuelve varias filas, cada
+una con su versión, y el `ETag` es uno por respuesta. Llevarla en el cuerpo es igual de seguro y más simple para el
+panel.
+
+## D-28 · Cada persona cambia su contraseña, y cambiarla cierra las sesiones abiertas con la anterior
+Con D-26 solo el dueño cambiaba contraseñas, así que siempre había otra persona que conocía la de cada usuario. Ahora
+cualquiera, dueño o personal, cambia la suya desde la barra del panel (`PUT /api/panel/account/password`).
+
+**Se pide la contraseña actual.** El computador de la recepción lo usa más de una persona (D-12): sin eso, una sesión
+que quedó abierta bastaría para quedarse con la cuenta. Por la misma razón, el dueño ya no puede ponerse una contraseña a
+sí mismo desde la pestaña Usuarios (400): sería la forma de saltarse la actual. Si la actual no es correcta, la
+respuesta es 400 y no 401, porque la sesión sí es válida y el panel la cierra cuando recibe un 401.
+
+**Cambiarla cierra las demás sesiones**, también cuando la cambia el dueño. Esto reemplaza lo que decía D-26, donde
+seguían abiertas hasta 8 horas: si alguien cambia su contraseña porque se la robaron, quien la robó no puede seguir
+adentro. `StaffUser` tiene un número, `SessionVersion`, que sube con cada cambio de contraseña; el token lleva el que
+había al iniciar sesión, y si ya no coincide la API responde 401. No cuesta ninguna consulta extra, porque la API ya
+buscaba al usuario en cada petición (D-26). La sesión que hace el cambio recibe un token nuevo en la misma respuesta y
+sigue abierta.
+
+Se descartó guardar la fecha del cambio y compararla con la de emisión del token: el token la lleva en segundos, y una
+sesión abierta en el mismo segundo del cambio quedaría mal clasificada. También una tabla de sesiones, que permitiría
+cerrar una sola pero es otra tabla que consultar y limpiar. Usar la `rowversion` de la fila (D-27) cerraría las sesiones
+con cualquier cambio, hasta el de un nombre.
+
+Los tokens emitidos antes de este cambio no llevan el número: al actualizar, todos inician sesión otra vez. En el panel,
+una petición que iba en camino con el token anterior puede recibir un 401 justo después del cambio; el interceptor solo
+cierra la sesión si el token rechazado es el que sigue en uso.
+
+Sigue pendiente recuperar la contraseña por correo (resuelto en D-29) y limitar los intentos fallidos, tanto en el login
+(D-10) como aquí (resuelto en D-30).
+
+## D-29 · La contraseña se recupera con un link de un solo uso, que vence en 30 minutos
+En el login hay un "¿Olvidaste tu contraseña?". La persona escribe su correo, le llega un link
+(`/panel/restablecer?codigo=…`) y elige una contraseña nueva. Abrir el link no cambia nada: el cambio es un POST, porque
+los programas de correo abren los links para revisarlos (igual que en D-15). Al terminar no se inicia sesión sola: se
+vuelve al login.
+
+**El código** es el mismo de D-15 (32 bytes aleatorios, en la base solo su hash SHA-256). La clase pasó a llamarse
+`LinkCode` y a `Domain.Common`, porque ya no es solo de las citas. Cada link es una fila de `PasswordResets`. Se descartó
+guardarlo en columnas de `StaffUsers`: pedir un link no exige sesión, y cualquiera podría cambiar la versión de esa fila
+(D-27) y hacer fallar con 409 a quien la esté editando.
+
+**Un solo uso, sin marcarlo como usado.** Cada link guarda la `SessionVersion` del usuario (D-28), que sube con cada
+cambio de contraseña, y solo vale mientras coincida. Así, usar un link invalida ese y todos los demás que se hayan
+pedido, y también los invalida que la contraseña cambie por otro camino. Si el mismo link se usa varias veces a la vez,
+la `rowversion` de D-27 deja pasar solo a uno; una prueba lo comprueba. También cierra las sesiones abiertas, por D-28.
+
+**No revela quién tiene cuenta.** Pedir el link responde 204 exista o no el correo, y la página dice "si es de un
+usuario del panel…". Un usuario desactivado tampoco lo recibe. Queda una diferencia de pocos milisegundos, porque
+guardar el correo toma tiempo; se acepta para un panel de este tamaño. A un mismo usuario se le envía como mucho un link
+cada 2 minutos, para que nadie le llene el buzón a otra persona.
+
+**La bandeja de salida guardaba los códigos.** D-15 decía que quien robara la base no podría armar links, pero el cuerpo
+de cada correo (D-14) quedaba guardado con su link completo. Ahora, al marcar un correo como enviado, se reemplaza el
+código por "(oculto)": queda el historial de qué se envió, sin nada que se pueda usar. Vale también para los links de
+cancelar. Mientras el correo está pendiente, el código sigue ahí, porque hace falta para enviarlo: son unos segundos, o
+unos minutos si el servidor de correo falla. Los correos enviados antes de este cambio no se tocaron.
+
+## D-30 · Cinco contraseñas equivocadas y hay que esperar; el login tarda lo mismo exista o no el usuario
+Hasta ahora se podían probar contraseñas sin límite. Ahora cada usuario tiene 5 intentos cada 15 minutos. Después, el
+login responde 429 con la espera en `Retry-After`, y no revisa ninguna contraseña, ni la correcta: si la aceptara, se
+podría seguir probando. Entrar bien pone la cuenta en cero. El cambio de la contraseña propia (D-28) comparte el límite,
+porque también pide la actual.
+
+- **Se cuenta antes de revisar, no después.** Si se contara al fallar, 20 intentos enviados a la vez pasarían todos antes
+  de que fallara el primero. Una prueba manda 20 y comprueba que solo se revisan 5.
+- **Se cuenta por usuario, no por el correo escrito.** SQL Server toma por iguales correos que no lo son letra por letra
+  (por ejemplo, con una "ｂ" de ancho completo), así que cada variante habría dado 5 intentos más.
+- **Un correo sin cuenta también se bloquea.** Si no, el 429 revelaría qué correos la tienen (D-10).
+
+**El tiempo también contaba quién tiene cuenta.** Si el correo no existía, el login respondía sin calcular ningún hash,
+mucho más rápido. Ahora siempre se revisa una contraseña: sin usuario, contra un hash de relleno con el mismo costo.
+Medido en la API con 64 intentos de cada tipo, la mediana es de unos 85 ms en los dos casos.
+
+Limitar por usuario tiene un costo: alguien que sepa un correo puede bloquearle el login a esa persona fallando a
+propósito. Se acepta porque la espera es corta, las sesiones abiertas siguen funcionando y quien quedó bloqueado puede
+entrar enseguida con el link de D-29: al cambiar la contraseña, la cuenta vuelve a cero. Se descartó limitar por
+dirección IP: en el negocio todos salen por la misma, y detrás de nginx habría que confiar en un encabezado para
+conocerla. Protegería de probar una misma contraseña con muchos usuarios, pero aquí son unos pocos.
+
+La cuenta vive en memoria: se pierde al reiniciar la API y supone una sola instancia, como la bandeja de salida (D-14).
+Se descartó guardarla en `StaffUsers`, porque cada intento de un desconocido cambiaría la versión de la fila (D-27).
