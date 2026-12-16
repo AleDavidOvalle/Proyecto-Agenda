@@ -111,10 +111,10 @@ supone una sola instancia de la API: con varias, dos podrían enviar el mismo co
 ## D-15 · El link para cancelar lleva un código aleatorio, y en la base solo se guarda su hash
 Al reservar, cada cita recibe un código aleatorio de 32 bytes que solo va en el link del correo
 (`/cancelar?cita=…&codigo=…`). En la base se guarda su hash SHA-256, nunca el código: si alguien roba la base, no puede
-armar links para cancelar citas, igual que con los links de "olvidé mi contraseña". Basta SHA-256 (sin un hash lento
-como PBKDF2) porque el código es aleatorio y largo: no se puede adivinar probando. La comparación es en tiempo
-constante. Si la cita no existe o el código no coincide, la respuesta es la misma (404), así el link no revela qué
-citas existen.
+armar links para cancelar citas, igual que con los links de "olvidé mi contraseña" (cierto del todo desde D-29, que
+quita el código de los correos ya enviados). Basta SHA-256 (sin un hash lento como PBKDF2) porque el código es aleatorio
+y largo: no se puede adivinar probando. La comparación es en tiempo constante. Si la cita no existe o el código no
+coincide, la respuesta es la misma (404), así el link no revela qué citas existen.
 
 La página del link primero muestra la cita y pide confirmar, y la cancelación es un POST aparte: los programas de
 correo abren los links para revisarlos, y si un GET cancelara, la cita se cancelaría sin que nadie lo pida. La regla de
@@ -377,7 +377,7 @@ hasta que venza o hasta que el usuario se desactive. Si la contraseña se filtr�
 la sesión de inmediato), le pone otra y lo vuelve a activar (cambió en D-28: ahora sí las cierra). Una conexión de SignalR ya abierta tampoco se corta al
 desactivar: solo recibe avisos de que cambió un día, sin datos, y el siguiente pedido de la agenda ya responde 401.
 
-Queda como mejora futura que cada persona cambie su propia contraseña (resuelto en D-28) o la recupere por correo.
+Queda como mejora futura que cada persona cambie su propia contraseña (resuelto en D-28) o la recupere por correo (resuelto en D-29).
 
 ## D-27 · Al editar la configuración se manda la versión que se leyó: si alguien guardó antes, 409
 Desde D-21, si dos personas abrían el mismo servicio, empleado o usuario y las dos guardaban, quedaba lo último que
@@ -439,4 +439,32 @@ Los tokens emitidos antes de este cambio no llevan el número: al actualizar, to
 una petición que iba en camino con el token anterior puede recibir un 401 justo después del cambio; el interceptor solo
 cierra la sesión si el token rechazado es el que sigue en uso.
 
-Sigue pendiente recuperar la contraseña por correo y limitar los intentos fallidos, tanto en el login (D-10) como aquí.
+Sigue pendiente recuperar la contraseña por correo (resuelto en D-29) y limitar los intentos fallidos, tanto en el login
+(D-10) como aquí.
+
+## D-29 · La contraseña se recupera con un link de un solo uso, que vence en 30 minutos
+En el login hay un "¿Olvidaste tu contraseña?". La persona escribe su correo, le llega un link
+(`/panel/restablecer?codigo=…`) y elige una contraseña nueva. Abrir el link no cambia nada: el cambio es un POST, porque
+los programas de correo abren los links para revisarlos (igual que en D-15). Al terminar no se inicia sesión sola: se
+vuelve al login.
+
+**El código** es el mismo de D-15 (32 bytes aleatorios, en la base solo su hash SHA-256). La clase pasó a llamarse
+`LinkCode` y a `Domain.Common`, porque ya no es solo de las citas. Cada link es una fila de `PasswordResets`. Se descartó
+guardarlo en columnas de `StaffUsers`: pedir un link no exige sesión, y cualquiera podría cambiar la versión de esa fila
+(D-27) y hacer fallar con 409 a quien la esté editando.
+
+**Un solo uso, sin marcarlo como usado.** Cada link guarda la `SessionVersion` del usuario (D-28), que sube con cada
+cambio de contraseña, y solo vale mientras coincida. Así, usar un link invalida ese y todos los demás que se hayan
+pedido, y también los invalida que la contraseña cambie por otro camino. Si el mismo link se usa varias veces a la vez,
+la `rowversion` de D-27 deja pasar solo a uno; una prueba lo comprueba. También cierra las sesiones abiertas, por D-28.
+
+**No revela quién tiene cuenta.** Pedir el link responde 204 exista o no el correo, y la página dice "si es de un
+usuario del panel…". Un usuario desactivado tampoco lo recibe. Queda una diferencia de pocos milisegundos, porque
+guardar el correo toma tiempo; se acepta para un panel de este tamaño. A un mismo usuario se le envía como mucho un link
+cada 2 minutos, para que nadie le llene el buzón a otra persona.
+
+**La bandeja de salida guardaba los códigos.** D-15 decía que quien robara la base no podría armar links, pero el cuerpo
+de cada correo (D-14) quedaba guardado con su link completo. Ahora, al marcar un correo como enviado, se reemplaza el
+código por "(oculto)": queda el historial de qué se envió, sin nada que se pueda usar. Vale también para los links de
+cancelar. Mientras el correo está pendiente, el código sigue ahí, porque hace falta para enviarlo: son unos segundos, o
+unos minutos si el servidor de correo falla. Los correos enviados antes de este cambio no se tocaron.
