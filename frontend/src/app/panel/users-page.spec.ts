@@ -125,6 +125,15 @@ describe('UsersPage', () => {
     expect(notices).toEqual(['Contraseña de Recepción cambiada.']);
   });
 
+  it('la contraseña propia no pasa por la lista: la cambia el otro diálogo, y se recarga', async () => {
+    dialogResult = true;
+    rows()[0].querySelector<HTMLButtonElement>('button.password')!.click();
+    await afterTheRequest();
+
+    http.expectNone('/api/panel/users/u1/password');
+    http.expectOne('/api/panel/users').flush(users());
+  });
+
   it('si el correo ya existe, muestra el mensaje de la API', async () => {
     dialogResult = {
       name: 'Otra',

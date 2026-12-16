@@ -1,7 +1,9 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter, Router } from '@angular/router';
 import { AuthSession } from '../core/auth/auth-session';
+import { OwnPasswordDialog } from './own-password-dialog';
 import { PanelShell } from './panel-shell';
 
 describe('PanelShell', () => {
@@ -65,6 +67,11 @@ describe('PanelShell', () => {
     expect(links).toEqual(['/panel']);
     expect(element.textContent).toContain('Recepción');
     expect(element.textContent).toContain('Personal');
+
+    // Cambiar la contraseña propia no es configuración del negocio: también la ve el personal (D-28).
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue(undefined as never);
+    element.querySelector<HTMLButtonElement>('button[aria-label="Cambiar mi contraseña"]')!.click();
+    expect(open).toHaveBeenCalledWith(OwnPasswordDialog);
   });
 
   it('la pestaña Agenda sigue marcada en la vista de semana (D-22)', async () => {
