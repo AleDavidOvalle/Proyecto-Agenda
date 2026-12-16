@@ -48,16 +48,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             // D-26: la firma dice quién es, pero no si sigue activo ni qué rol tiene hoy. Se pregunta en cada petición
             // (una búsqueda por clave primaria): un usuario desactivado recibe 401, y el rol que vale es el de la base,
-            // no el que se escribió en el token al iniciar sesión.
+            // no el que se escribió en el token al iniciar sesión. También recibe 401 una sesión abierta con una
+            // contraseña anterior, o un token sin versión, de antes de D-28.
             OnTokenValidated = async context =>
             {
                 var auth = context.HttpContext.RequestServices.GetRequiredService<AuthService>();
-                var role = context.Principal is { } principal && Guid.TryParse(principal.FindFirstValue("sub"), out var id)
-                    ? await auth.GetCurrentRoleAsync(id, context.HttpContext.RequestAborted)
+                var role = context.Principal is { } principal
+                           && Guid.TryParse(principal.FindFirstValue("sub"), out var id)
+                           && int.TryParse(principal.FindFirstValue(PanelClaims.SessionVersion), out var sessionVersion)
+                    ? await auth.GetCurrentRoleAsync(id, sessionVersion, context.HttpContext.RequestAborted)
                     : null;
                 if (role is null)
                 {
-                    context.Fail("The user no longer exists or is deactivated.");
+                    context.Fail("The session is no longer valid: the user is gone, deactivated or changed password.");
                     return;
                 }
 

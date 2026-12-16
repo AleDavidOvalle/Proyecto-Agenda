@@ -52,6 +52,18 @@ public class StaffUserTests
         Assert.Throws<DomainException>(() => user.Update("sofia@barberia.com", " ", StaffRole.Owner));
     }
 
+    [Fact]
+    public void ChangePasswordHash_StartsANewSessionVersion_ButEditingTheUserDoesNot()
+    {
+        var user = StaffUser.Create("ana@barberia.com", "Ana", "hash", StaffRole.Staff);
+
+        user.Update("ana@barberia.com", "Ana María", StaffRole.Owner);
+        Assert.Equal(0, user.SessionVersion);
+
+        user.ChangePasswordHash("otro-hash");
+        Assert.Equal(("otro-hash", 1), (user.PasswordHash, user.SessionVersion));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("1234567")]
